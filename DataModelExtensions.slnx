@@ -5,4 +5,7 @@
   <Project Path="DataModelExtensions/DataModelExtensions.csproj">
     <Platform Project="x64" />
   </Project>
+  <Project Path="Test/DataModelExtensions.Test/DataModelExtensions.Test.csproj">
+    <Platform Project="x64" />
+  </Project>
 </Solution>
