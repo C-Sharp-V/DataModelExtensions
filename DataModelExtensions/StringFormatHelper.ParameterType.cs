@@ -59,7 +59,7 @@ public static partial class StringFormatHelper
         ArgumentOutOfRangeException.ThrowIfNegative(methodGenericParameterCount);
 
         List<string> TypeArgumentList = [.. parameters];
-        ThrowIfInvalidParameterTypeList(TypeArgumentList, declaringTypeGenericParameterCount, methodGenericParameterCount, nameof(parameters));
+        ThrowIfInvalidTypeArgumentList(TypeArgumentList, declaringTypeGenericParameterCount, methodGenericParameterCount, nameof(parameters));
 
         string TypeArguments = TypeArgumentList.Count > 0
             ? $"{TypeArgumentsStart}{string.Join(ListSeparator, TypeArgumentList)}{TypeArgumentsEnd}"
@@ -120,6 +120,19 @@ public static partial class StringFormatHelper
         ArgumentOutOfRangeException.ThrowIfNegative(declaringTypeGenericParameterCount);
         ArgumentOutOfRangeException.ThrowIfNegative(methodGenericParameterCount);
 
+        return TryParseParameterType(parameterType, declaringTypeGenericParameterCount, methodGenericParameterCount, MaxNestingDepth, out parts);
+    }
+
+    private static bool TryParseParameterType(string parameterType,
+                                              int declaringTypeGenericParameterCount,
+                                              int methodGenericParameterCount,
+                                              int maxNestingDepth,
+                                              out (int DeclaringTypeParameterIndex,
+                                                   int MethodTypeParameterIndex,
+                                                   string NamespaceQualifiedName,
+                                                   string Identifier,
+                                                   IEnumerable<string> Parameters) parts)
+    {
         parts = (0, 0, string.Empty, string.Empty, []);
 
         if (parameterType.StartsWith(DoubleBacktick, StringComparison.Ordinal))
@@ -143,13 +156,31 @@ public static partial class StringFormatHelper
         if (!TrySplitArguments(parameterType, TypeArgumentsStart, TypeArgumentsEnd, out string Head, out List<string> TypeArgumentList) ||
             !TrySplitNamespace(Head, out string NamespaceQualifiedName, out string Identifier) ||
             !IdentifierHelper.IsValidIdentifier(Identifier) ||
-            !IsValidParameterTypeList(TypeArgumentList, declaringTypeGenericParameterCount, methodGenericParameterCount))
+            !IsValidTypeArgumentList(TypeArgumentList, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth))
         {
             return false;
         }
 
         parts = (IgnoredValue, IgnoredValue, NamespaceQualifiedName, Identifier, TypeArgumentList);
         return true;
+    }
+
+    // Type arguments add one level to the nesting depth of the parameter type that contains them, so they are validated with a limit one level lower.
+    private static bool IsValidTypeArgumentList(List<string> typeArgumentList,
+                                                int declaringTypeGenericParameterCount,
+                                                int methodGenericParameterCount,
+                                                int maxNestingDepth)
+        => typeArgumentList.Count == 0 ||
+           (maxNestingDepth > 0 &&
+            typeArgumentList.TrueForAll(p => TryParseParameterType(p, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth - 1, out _)));
+
+    private static void ThrowIfInvalidTypeArgumentList(List<string> typeArgumentList,
+                                                       int declaringTypeGenericParameterCount,
+                                                       int methodGenericParameterCount,
+                                                       string parameterName)
+    {
+        if (!IsValidTypeArgumentList(typeArgumentList, declaringTypeGenericParameterCount, methodGenericParameterCount, MaxNestingDepth))
+            throw new ArgumentException($"'{string.Join(ListSeparator, typeArgumentList)}' contains a parameter type that is invalid or nested too deeply.", parameterName);
     }
 
     private static bool TryParseTypeParameterIndex(string text, int genericParameterCount, out int typeParameterIndex)
