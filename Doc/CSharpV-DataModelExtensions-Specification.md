@@ -1,0 +1,306 @@
+# Data Model Extensions - Specification
+
+This is the specification document for the data model extensions used in C#V components.
+
+## Summary
+
+This section is informative only. It provides some context.
+
+The data model described in [this specification][data-model-spec] defines a set of classes that only contain properties. For some of them, only a subset of values is valid -- for example a string that can only be a qualified name. To help developers validate instances of these classes, such as checking that a string expected to contain a qualified name actually does, we define extensions containing the validation code.
+
+## Architecture
+
+The data model extensions are provided as a .NET assembly targeting .NET 10. The assembly contains extension blocks, a C# 14 feature, that hold validation properties and methods, and static classes of helper methods.
+
+This assembly references the data model assembly as an ordinary package.
+
+Each class from the data model has a corresponding extension block.
+
+All extensions are grouped in the `DataModelExtensions` static class, in the `CSharpV.Models` namespace.
+
+Extension properties that start with `Is` and end with `Valid` return a boolean indicating whether the value of the corresponding member is valid. Extension properties that start with `Is` and end with `Empty` return a boolean indicating whether the value of the corresponding member is the empty string (this is useful when the empty string is not valid). If the extension property name is simply `IsValid` then it validates the entire instance: all members must be valid, and they must contain consistent values, as described in the data model specification.
+
+When an instance cannot be fully validated in isolation, its properties perform the checks that are possible, and the extension also provides methods that take the missing information as arguments.
+
+The assembly also contains methods to validate the format of various strings, or to build these strings from parts. These methods are grouped in the `StringFormatHelper` static class, in the `CSharpV.Models` namespace.
+
+Another helper class in the `CSharpV.Models` namespace, `IdentifierHelper`, is dedicated to validating identifiers.
+
+Unless specified otherwise, all reference types, including `String`, are non-nullable.
+
+## Data Model Extensions
+
+In each extension below, the expression *validates member* means that the corresponding helper method whose name begins with `TryParse` is called on the string, and the member is considered valid if the helper method returns `true`. Parsed values are discarded.
+
+Strings are validated according to the data model specification in the *String Format Descriptions* section, using `TryParse...` methods specified for each member.
+
+Members that are a reference to another class of the data model are validated using the corresponding `IsValid` extension property, unless specified otherwise.
+
+Collections are valid if all items are valid, otherwise they are not. Unless specified otherwise, an empty collection is valid in itself. For instance, for a `MethodContract` instance with no precondition `IsPreconditionsValid` returns `true`, but this does not imply that `IsValid` returns `true` for the instance.
+
+Collections may contain duplicates. The detection of duplicates is resource-intensive and a no-duplicate rule is better enforced by the producer of the data. It is therefore outside the scope of this document.
+
+To implement these extensions, refer to the data model specification document, which defines what is valid and what is not.
+
+### Versioning
+
+This is the specification of version 1.0.0 of the data model extensions. Future versions must keep the major and minor parts of the version number identical to those of the data model they apply to. The third part is incremented for bug fixes in the extensions.
+
+When the version of the data model specification changes, and this specification is updated, the third part of the version number is reset to zero.
+
+### `FullTypeName` Extension
+
+| Property Name | Type | Comment |
+| ------------- | ---- | ------- |
+| `IsNamespaceValid` | `Boolean` | Validates member `Namespace` of the `FullTypeName` class using the `TryParseNamespaceQualifiedName` method. |
+| `IsTypeNameValid` | `Boolean` | Validates member `TypeName` of the `FullTypeName` class using the `TryParseTypeName` method. |
+| `IsValid` | `Boolean` | Validates the entire instance of the `FullTypeName` class. |
+
+### `FullMethodName` Extension
+
+| Property Name | Type | Comment |
+| ------------- | ---- | ------- |
+| `IsNamespaceValid` | `Boolean` | Validates member `Namespace` of the `FullMethodName` class using the `TryParseNamespaceQualifiedName` method. |
+| `IsTypeNameValid` | `Boolean` | Validates member `TypeName` of the `FullMethodName` class using the `TryParseTypeName` method. |
+| `IsSignatureValid` | `Boolean` | Validates member `Signature` of the `FullMethodName` class using the `TryParseMethodSignature` method (see note below). |
+| `IsValid` | `Boolean` | Validates the entire instance of the `FullMethodName` class. |
+
+Note: a method signature cannot be validated in isolation because it may refer to type parameters of the declaring type. Therefore, this property uses `int.MaxValue` as the number of type parameters for the declaring type, and a method is provided for when this count is known:
++ `bool IsSignatureValidForDeclaringType(int declaringTypeGenericParameterCount)` transfers the call to `TryParseMethodSignature` with the provided `declaringTypeGenericParameterCount`.
++ This method does not test `declaringTypeGenericParameterCount` itself: if it is less than zero, `TryParseMethodSignature` throws `ArgumentOutOfRangeException`.
++ `IsValid` returns `true` only if `IsNamespaceValid` and `IsTypeNameValid` are `true`, and `IsSignatureValidForDeclaringType` returns `true` for the number of type parameters that `TryParseTypeName` gets from `TypeName`. As a result, `IsSignatureValid` can be `true` while `IsValid` is `false`, even though `IsNamespaceValid` and `IsTypeNameValid` are also `true`.
+
+### `Precondition` Extension
+
+| Property Name | Type | Comment |
+| ------------- | ---- | ------- |
+| `IsConditionEmpty` | `Boolean` | Checks whether member `Condition` of the `Precondition` class is the empty string. |
+| `IsExceptionValid` | `Boolean` | Validates member `Exception` of the `Precondition` class. |
+| `IsValid` | `Boolean` | Validates the entire instance of the `Precondition` class. |
+
+Note: the condition can only be validated in the more general context of the program that uses it. Instead of trying to validate only part of it -- whether it is syntactically correct for instance -- we leave that to analyzers and compilers. However, if `IsConditionEmpty` is `true`, then the instance is invalid.
+
+Note: since there is no requirement on the content of the `Description` member, there is no associated validation property.
+
+### `Postcondition` Extension
+
+| Property Name | Type | Comment |
+| ------------- | ---- | ------- |
+| `IsConditionEmpty` | `Boolean` | Checks whether member `Condition` of the `Postcondition` class is the empty string. |
+| `IsValid` | `Boolean` | Validates the entire instance of the `Postcondition` class. |
+
+Note: the condition can only be validated in the more general context of the program that uses it. Instead of trying to validate only part of it -- whether it is syntactically correct for instance -- we leave that to analyzers and compilers. However, if `IsConditionEmpty` is `true`, then the instance is invalid.
+
+Note: since there is no requirement on the content of the `Description` member, there is no associated validation property.
+
+### `MethodContract` Extension
+
+| Property Name | Type | Comment |
+| ------------- | ---- | ------- |
+| `IsSignatureValid` | `Boolean` | Validates member `Signature` of the `MethodContract` class using the `TryParseMethodSignature` method (see note below). |
+| `IsInheritDocValid` | `Boolean` | Validates member `InheritDoc` of the `MethodContract` class (see note below). |
+| `IsPreconditionsValid` | `Boolean` | Validates member `Preconditions` of the `MethodContract` class. The empty list is valid. |
+| `IsPostconditionsValid` | `Boolean` | Validates member `Postconditions` of the `MethodContract` class. The empty list is valid. |
+| `IsExceptionsValid` | `Boolean` | Validates member `Exceptions` of the `MethodContract` class. The empty list is valid. |
+| `IsValid` | `Boolean` | Validates the entire instance of the `MethodContract` class (see note below). |
+
+Note: a method signature cannot be validated in isolation because it may refer to type parameters of the declaring type. The same goes for `IsValid` when validating the entire `MethodContract` object. Therefore, these properties use `int.MaxValue` as the number of type parameters for the declaring type, and two methods are provided for when this count is known (when validating a `TypeContract` object, for instance):
++ `bool IsSignatureValidForDeclaringType(int declaringTypeGenericParameterCount)` transfers the call to `TryParseMethodSignature` with the provided `declaringTypeGenericParameterCount`.
++ `bool IsValidForDeclaringType(int declaringTypeGenericParameterCount)` performs the same checks as the `IsValid` property except for using `IsSignatureValidForDeclaringType` to validate the `Signature` member.
++ `IsSignatureValidForDeclaringType` does not test `declaringTypeGenericParameterCount` itself: if it is less than zero, `TryParseMethodSignature` throws `ArgumentOutOfRangeException`.
++ `IsValidForDeclaringType` performs other checks and may not reach that call, so it tests `declaringTypeGenericParameterCount` first and throws `ArgumentOutOfRangeException` if it is less than zero.
+
+Note: `IsInheritDocValid` returns `true` if `InheritDoc` is `null`. If it is not `null`, it only checks whether its content, a `FullMethodName` object, is valid. Checking whether it matches an existing method requires knowledge of other `AssemblyContract` objects, which is outside the scope of these extensions.
+
+Note: since there is no requirement on the content of the `NoThrow` member, there is no associated validation property. `IsValid` checks that `NoThrow` and other members are consistent, though.
+
+Note: it is not an error for `Exceptions` to declare exceptions that are also listed in `Preconditions`. Sometimes an argument that is a candidate for a precondition cannot be verified as such, in which case `Exceptions` contains `ArgumentException`.
+
+### `TypeContract` Extension
+
+| Property Name | Type | Comment |
+| ------------- | ---- | ------- |
+| `IsSignatureValid` | `Boolean` | Validates member `Signature` of the `TypeContract` class using the `TryParseDeclaringTypeSignature` method. |
+| `IsMethodsValid` | `Boolean` | Validates member `Methods` of the `TypeContract` class (see note below). The empty list is valid. |
+| `IsValid` | `Boolean` | Validates the entire instance of the `TypeContract` class. |
+
+Note: `IsMethodsValid` is a special case. It calls `TryParseDeclaringTypeSignature` on the `Signature` member to obtain the number of type parameters of the declaring type. If `Signature` is valid, each item in `Methods` is validated using the `MethodContract.IsValidForDeclaringType` method with this number. Otherwise, each item is validated without this information, using the `MethodContract.IsValid` property. `TypeContract.IsValid` returns `false` if `Signature` is invalid, and therefore always validates items using `MethodContract.IsValidForDeclaringType`.
+
+Note: `IsSignatureValid` can be used to check an instance of `TypeContract` in isolation, but, when part of a namespace contract, the namespace qualified name in the namespace contract and in the type signature must match. For this purpose two dedicated methods are provided:
++ `bool IsSignatureValidForNamespace(string namespaceQualifiedName)` calls `TryParseDeclaringTypeSignature`. It returns `false` if the call returns `false`, or if the provided namespace qualified name and the one parsed do not match, using ordinal string comparison. Otherwise it returns `true`. The method does not check if the `namespaceQualifiedName` parameter is a valid name.
++ `bool IsValidForNamespace(string namespaceQualifiedName)` performs the same checks as the `IsValid` property except for using `IsSignatureValidForNamespace` to validate the `Signature` member.
+
+### `NamespaceContract` Extension
+
+| Property Name | Type | Comment |
+| ------------- | ---- | ------- |
+| `IsNamespaceValid` | `Boolean` | Validates member `Namespace` of the `NamespaceContract` class using the `TryParseNamespaceQualifiedName` method. |
+| `IsTypesValid` | `Boolean` | Validates member `Types` of the `NamespaceContract` class (see note below). The empty list is valid. |
+| `IsValid` | `Boolean` | Validates the entire instance of the `NamespaceContract` class. |
+
+Note: `IsTypesValid` is a special case. It calls `TryParseNamespaceQualifiedName` on the `Namespace` member to check that it is valid. If `Namespace` is valid, each item in `Types` is validated using the `TypeContract.IsValidForNamespace` method with this name. Otherwise, each item is validated without this information, using the `TypeContract.IsValid` property. `NamespaceContract.IsValid` returns `false` if `Namespace` is invalid, and therefore always validates items using `TypeContract.IsValidForNamespace`.
+
+### `AssemblyContract` Extension
+
+| Property Name | Type | Comment |
+| ------------- | ---- | ------- |
+| `IsNamespacesValid` | `Boolean` | Validates member `Namespaces` of the `AssemblyContract` class. The empty list is valid. |
+| `IsValid` | `Boolean` | Validates the entire instance of the `AssemblyContract` class. |
+
+Note: since there is no requirement on the content of the `Hash`, `Name` and `Version` members, there are no associated validation properties.
+
+## String Format Helper
+
+The string format helper contains methods to validate the format of various strings, or to build these strings from parts.
+
+For methods with an `out` parameter, if the method returns `false`, the parameter is populated with the empty string for a `String`, zero for an `int` and an empty collection for collection types. If the `out` parameter is a tuple then the same rules apply for its members.
+
+If a method returns `true` and an `out` value must be ignored by the caller then it is set to `-1` for an `int`, to the empty string for a `String` and to an empty collection for a collection type.
+
+To ensure that building a string and parsing it are inverse operations, the following rule applies when parsing the type parameter count after a backtick:
++ The count is valid if the part after the backtick consists of digits `0` to `9` only, fits in a C# `int`, does not contain leading zeroes and is greater than zero. Otherwise it is not valid.
++ If it is an index and not a count that is parsed, the rule is relaxed to allow zero.
++ The same rule applies for two backticks.
+
+### Namespace Qualified Name
+
+`string ToNamespaceQualifiedName(IEnumerable<string> parts)` returns a namespace qualified name from a collection of strings.
++ The collection must contain at least one element, otherwise the method throws `ArgumentException`.
++ All elements must be valid identifiers (validated using the `IsValidIdentifier` method), otherwise the method throws `ArgumentException`.
+
+`bool TryParseNamespaceQualifiedName(string namespaceQualifiedName, out IEnumerable<string> parts)` gets a collection of strings from a namespace qualified name.
++ The method returns `false` if the string is not a valid namespace qualified name, otherwise it returns `true` and sets the `parts` output parameter to the collection of strings.
+
+Methods `ToNamespaceQualifiedName` and `TryParseNamespaceQualifiedName` are inverses of each other. Calling both methods in sequence for a valid namespace qualified name returns the original value.
+
+### Type Name
+
+`string ToTypeName(string identifier, int genericParameterCount)` returns a type name from an identifier and a number of type parameters.
++ The identifier must be a valid identifier (validated using the `IsValidIdentifier` method), otherwise the method throws `ArgumentException`.
++ The number of type parameters must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
+
+`string ToTypeName((string Identifier, int GenericParameterCount) parts)` is a shortcut to the method above that returns the same result after deconstructing `parts`.
+
+`bool TryParseTypeName(string typeName, out (string Identifier, int GenericParameterCount) parts)` gets an identifier and a number of type parameters from a type name.
++ The method returns `false` if the string is not a valid type name, otherwise it returns `true` and fills `parts` with the parsed values.
+
+Methods `ToTypeName` and `TryParseTypeName` are inverses of each other. Calling both methods in sequence for a valid type name returns the original value.
+
+### Method Signature
+
+`string ToMethodSignature(string identifier, int methodGenericParameterCount, IEnumerable<string> parameters, int declaringTypeGenericParameterCount)` returns a method signature from an identifier, a number of type parameters and a collection of parameter types. The number of type parameters of the declaring type is not part of the signature; it is only used to validate `parameters`.
++ The identifier must be a valid identifier (validated using the `IsValidIdentifier` method), or `#ctor`, otherwise the method throws `ArgumentException`.
++ `methodGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
++ `methodGenericParameterCount` must be zero if the identifier is `#ctor`, otherwise the method throws `ArgumentException`.
++ The `parameters` collection can be empty.
++ `declaringTypeGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
++ All elements in `parameters` must be valid parameter types, otherwise the method throws `ArgumentException`. An element is valid if `TryParseParameterType` returns `true` for it with the values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`.
+
+`string ToMethodSignature((string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters) parts, int declaringTypeGenericParameterCount)` is a shortcut to the method above that returns the same result after deconstructing `parts`.
+
+`bool TryParseMethodSignature(string methodSignature, int declaringTypeGenericParameterCount, out (string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters) parts)` gets an identifier, a number of type parameters and a collection of parameter types from a method signature.
++ `declaringTypeGenericParameterCount` represents the number of type parameters for the enclosing declaring type. It must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
++ The method returns `false` if the string is not a valid method signature, otherwise it returns `true` and fills `parts` with the parsed values.
++ The method returns `false` if the string contains parentheses `()` but no parameters in `Parameters`.
++ The method returns `false` if the identifier part is `#ctor` but the number of type parameters (as returned in `MethodGenericParameterCount`) is not zero.
++ A method signature is valid only if `TryParseParameterType` returns `true` for each of its parameter types, with the value of `declaringTypeGenericParameterCount` and the number of type parameters found in the signature.
+
+Methods `ToMethodSignature` and `TryParseMethodSignature` are inverses of each other. Calling both methods in sequence for a valid method signature, with the same value of `declaringTypeGenericParameterCount`, returns the original value.
+
+Parameter types can be generated or parsed using the methods below.
+
+`string ToDeclaringTypeParameterType(int typeParameterIndex, int declaringTypeGenericParameterCount)` returns the parameter type that refers to a type parameter of the declaring type.
++ The index must be greater than or equal to zero, and less than `declaringTypeGenericParameterCount`, otherwise the method throws `ArgumentOutOfRangeException`.
+
+`string ToMethodParameterType(int typeParameterIndex, int methodGenericParameterCount)` returns the parameter type that refers to a type parameter of the method.
++ The index must be greater than or equal to zero, and less than `methodGenericParameterCount`, otherwise the method throws `ArgumentOutOfRangeException`.
+
+`string ToParameterType(string namespaceQualifiedName, string identifier, IEnumerable<string> parameters, int declaringTypeGenericParameterCount, int methodGenericParameterCount)` returns a parameter type from a namespace qualified name, an identifier and a collection of type arguments.
++ The namespace qualified name must be valid, otherwise the method throws `ArgumentException`.
++ The identifier must be a valid identifier (validated using the `IsValidIdentifier` method), otherwise the method throws `ArgumentException`.
++ The `parameters` collection can be empty.
++ `declaringTypeGenericParameterCount` and `methodGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
++ All elements in `parameters` must be valid parameter types, otherwise the method throws `ArgumentException`. An element is valid if `TryParseParameterType` returns `true` for it with the same values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`.
+
+`string ToParameterType((int TypeParameterIndex, int DeclaringTypeGenericParameterCount, int MethodGenericParameterCount, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) parts)` is a shortcut to one of the three methods above that returns the same result after deconstructing `parts`, according to the rules below:
++ If `TypeParameterIndex` is greater than or equal to zero after deconstruction, one of the following methods is used:
+  * `ToDeclaringTypeParameterType` if `DeclaringTypeGenericParameterCount` is greater than zero.
+  * `ToMethodParameterType` if `MethodGenericParameterCount` is greater than zero.
+  * If neither is greater than zero, or both are, this method throws `ArgumentException`. The caller decides whether `TypeParameterIndex` applies to a type parameter of the declaring type, or the method, by selecting which of `DeclaringTypeGenericParameterCount` or `MethodGenericParameterCount` is greater than zero.
++ Otherwise, the overload for `ToParameterType` taking `namespaceQualifiedName` as its first parameter is used, with the values of `DeclaringTypeGenericParameterCount` and `MethodGenericParameterCount`.
+
+`bool TryParseParameterType(string parameterType, int declaringTypeGenericParameterCount, int methodGenericParameterCount, out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) parts)` gets a type parameter index, or a namespace qualified name, an identifier and a collection of type arguments, from a parameter type.
++ `declaringTypeGenericParameterCount` and `methodGenericParameterCount` represent the number of type parameters for the enclosing declaring type, and the method, respectively. They must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
++ The method returns `false` if the string is not a valid parameter type, otherwise it returns `true` and fills `parts` with the parsed values.
++ The method returns `false` if the string contains curly brackets `{}` but no type arguments in `Parameters`.
++ A parameter type that refers to a type parameter is valid only if its index is less than `declaringTypeGenericParameterCount` or `methodGenericParameterCount`, whichever applies. A parameter type with type arguments is valid only if each type argument is itself a valid parameter type for the same counts; this applies recursively to nested type arguments.
++ If the method returns `true`:
+  * If both `DeclaringTypeParameterIndex` and `MethodTypeParameterIndex` are less than zero, then these values should be ignored, and `NamespaceQualifiedName`, `Identifier` and `Parameters` contain valid values.
+  * If `DeclaringTypeParameterIndex` is greater than or equal to zero it corresponds to the type parameter index of the declaring type. It is less than `declaringTypeGenericParameterCount`, and `MethodTypeParameterIndex` is less than zero.
+  * If `MethodTypeParameterIndex` is greater than or equal to zero it corresponds to the type parameter index of the method. It is less than `methodGenericParameterCount`, and `DeclaringTypeParameterIndex` is less than zero.
+  * `DeclaringTypeParameterIndex` and `MethodTypeParameterIndex` are never greater than or equal to zero simultaneously.
+
+Methods `ToParameterType` (the tuple version) and `TryParseParameterType` are inverses of each other in the following sense.
+
+If `ToParameterType` returns a string for a tuple, `TryParseParameterType` called with that string and the `DeclaringTypeGenericParameterCount` and `MethodGenericParameterCount` values of the tuple returns `true`, and the `out` tuple matches the original one:
++ If `TypeParameterIndex` was less than zero, both indexes are less than zero, and `NamespaceQualifiedName`, `Identifier` and `Parameters` contain the original values, with the elements of `Parameters` in the same order.
++ Otherwise, the index that corresponds to the count greater than zero is equal to `TypeParameterIndex`, and the other index is less than zero.
+
+Conversely, if `TryParseParameterType` returns `true` for a string and given values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, a tuple can be built from the parsed values so that `ToParameterType` returns the original string, as follows:
++ If both `DeclaringTypeParameterIndex` and `MethodTypeParameterIndex` are less than zero, the tuple can start with `-1`, the values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, followed by values from `NamespaceQualifiedName`, `Identifier` and `Parameters`.
++ If `DeclaringTypeParameterIndex` is greater than or equal to zero, the tuple can start with its value, followed by the value of `declaringTypeGenericParameterCount`, followed by `0` and empty values for `NamespaceQualifiedName`, `Identifier` and `Parameters`.
++ If `MethodTypeParameterIndex` is greater than or equal to zero, the tuple can start with its value, followed by `0`, then the value of `methodGenericParameterCount`, and finally by empty values for `NamespaceQualifiedName`, `Identifier` and `Parameters`.
+
+### Declaring Type Signature
+
+`string ToDeclaringTypeSignature(string namespaceQualifiedName, string identifier, int genericParameterCount)` returns a declaring type signature from a namespace qualified name, an identifier and the number of type parameters it takes.
++ `namespaceQualifiedName` must be valid, otherwise the method throws `ArgumentException`.
++ The identifier must be a valid identifier (validated using the `IsValidIdentifier` method), otherwise the method throws `ArgumentException`.
++ `genericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
+
+`string ToDeclaringTypeSignature((string NamespaceQualifiedName, string Identifier, int GenericParameterCount) parts)` is a shortcut to the method above that returns the same result after deconstructing `parts`.
+
+`bool TryParseDeclaringTypeSignature(string declaringTypeSignature, out (string NamespaceQualifiedName, string Identifier, int GenericParameterCount) parts)` gets a namespace qualified name, an identifier and a number of type parameters from a declaring type signature.
++ The method returns `false` if the string is not a valid declaring type signature, otherwise it returns `true` and fills `parts` with the parsed values.
+
+Methods `ToDeclaringTypeSignature` and `TryParseDeclaringTypeSignature` are inverses of each other. Calling both methods in sequence for a valid declaring type signature returns the original value.
+
+## Identifier Helper
+
+The identifier helper contains a method used to check that a string is a valid identifier. This method is in the `IdentifierHelper` static class, in the `CSharpV.Models` namespace.
+
+`bool IsValidIdentifier(string identifier)` returns `true` if the string is a valid identifier, otherwise it returns `false`. This method does not throw exceptions.
+
+A string is a valid identifier if it meets all of the following conditions:
++ It contains at least one character.
++ Its first character is a start character.
++ All its other characters are part characters.
+
+Characters are the UTF-16 code units of the string, each of them tested separately. The Unicode category of a character is the value returned by `char.GetUnicodeCategory` for that character.
+
+A start character is the underscore (`_`), or a character in one of these Unicode categories:
++ `UppercaseLetter`
++ `LowercaseLetter`
++ `TitlecaseLetter`
++ `ModifierLetter`
++ `OtherLetter`
++ `LetterNumber`
+
+A part character is a start character, or a character in one of these Unicode categories:
++ `DecimalDigitNumber`
++ `ConnectorPunctuation`
++ `NonSpacingMark`
++ `SpacingCombiningMark`
++ `Format`
+
+All methods of the string format helper, including those whose name begins with `TryParse`, use `IsValidIdentifier` wherever a valid identifier is required.
+
+Note: these rules apply to names as they appear in assembly metadata and in documentation files, not as they are written in C# source code. They are the same as the rules of the `SyntaxFacts.IsValidIdentifier` method of the C# compiler. As a result:
++ A C# keyword such as `class` is a valid identifier.
++ A name that starts with `@` is not a valid identifier. In source code, `@` is only a prefix that allows a keyword to be used as a name, and is not part of the name.
++ A Unicode escape sequence such as `\u0041` is not valid, because the backslash is not a part character.
++ A character outside the Basic Multilingual Plane is not valid, because it is made of two surrogate code units and neither is a start or part character.
++ No normalization is applied to the string.
++ The constructor name `#ctor` is not a valid identifier. Methods that accept it test for it separately.
+
+[data-model-spec]: https://github.com/C-Sharp-V/DataModel/blob/master/Doc/DataModel-Specification.md

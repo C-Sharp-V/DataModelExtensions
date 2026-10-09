@@ -1,0 +1,15 @@
+<Project>
+
+    <!-- Copies the .pdb of each assembly of this package to wherever the SDK copies the assembly itself. -->
+    <Target Name="CSharpVDataModelExtensionsDebugCopySymbols" AfterTargets="ResolveLockFileCopyLocalFiles">
+        <ItemGroup>
+            <CSharpVDataModelExtensionsDebugSymbolFile Include="@(ReferenceCopyLocalPaths->'%(RootDir)%(Directory)%(Filename).pdb')" Condition="'%(ReferenceCopyLocalPaths.NuGetPackageId)'=='C-Sharp-V.DataModelExtensions-Debug' And '%(ReferenceCopyLocalPaths.Extension)'=='.dll'" />
+            <CSharpVDataModelExtensionsDebugExistingSymbolFile Include="@(CSharpVDataModelExtensionsDebugSymbolFile)" Condition="Exists('%(FullPath)')" />
+
+            <!-- Removed first, in case CopyDebugSymbolFilesFromPackages already added the same file. -->
+            <ReferenceCopyLocalPaths Remove="@(CSharpVDataModelExtensionsDebugExistingSymbolFile)" />
+            <ReferenceCopyLocalPaths Include="@(CSharpVDataModelExtensionsDebugExistingSymbolFile)" />
+        </ItemGroup>
+    </Target>
+
+</Project>
