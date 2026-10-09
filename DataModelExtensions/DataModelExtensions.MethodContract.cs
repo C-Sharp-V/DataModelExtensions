@@ -55,6 +55,7 @@ public static partial class DataModelExtensions
         /// Checks whether the <see cref="MethodContract.Signature"/> member is valid for a declaring type with the specified number of type parameters.
         /// </summary>
         /// <param name="declaringTypeGenericParameterCount">The number of type parameters of the declaring type.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="declaringTypeGenericParameterCount"/> is negative.</exception>
         public bool IsSignatureValidForDeclaringType(int declaringTypeGenericParameterCount)
             => StringFormatHelper.TryParseMethodSignature(methodContract.Signature, declaringTypeGenericParameterCount, out _);
 
@@ -62,6 +63,7 @@ public static partial class DataModelExtensions
         /// Checks whether the entire instance is valid for a declaring type with the specified number of type parameters.
         /// </summary>
         /// <param name="declaringTypeGenericParameterCount">The number of type parameters of the declaring type.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="declaringTypeGenericParameterCount"/> is negative.</exception>
         public bool IsValidForDeclaringType(int declaringTypeGenericParameterCount)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(declaringTypeGenericParameterCount);

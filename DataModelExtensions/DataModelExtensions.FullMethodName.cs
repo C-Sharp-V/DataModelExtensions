@@ -1,5 +1,7 @@
 namespace CSharpV.Models;
 
+using System;
+
 /// <content>
 /// Contains the extension for <see cref="FullMethodName"/>.
 /// </content>
@@ -42,6 +44,7 @@ public static partial class DataModelExtensions
         /// Checks whether the <see cref="FullMethodName.Signature"/> member is valid for a declaring type with the specified number of type parameters.
         /// </summary>
         /// <param name="declaringTypeGenericParameterCount">The number of type parameters of the declaring type.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="declaringTypeGenericParameterCount"/> is negative.</exception>
         public bool IsSignatureValidForDeclaringType(int declaringTypeGenericParameterCount)
             => StringFormatHelper.TryParseMethodSignature(fullMethodName.Signature, declaringTypeGenericParameterCount, out _);
     }

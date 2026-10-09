@@ -12,6 +12,8 @@ public static partial class StringFormatHelper
     /// </summary>
     /// <param name="identifier">The identifier.</param>
     /// <param name="genericParameterCount">The number of type parameters.</param>
+    /// <exception cref="ArgumentException"><paramref name="identifier"/> is not a valid identifier.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="genericParameterCount"/> is negative.</exception>
     public static string ToTypeName(string identifier, int genericParameterCount)
     {
         ThrowIfInvalidIdentifier(identifier);
@@ -24,6 +26,8 @@ public static partial class StringFormatHelper
     /// Returns a type name built from an identifier and a number of type parameters.
     /// </summary>
     /// <param name="parts">The identifier and the number of type parameters.</param>
+    /// <exception cref="ArgumentException">The identifier in <paramref name="parts"/> is not a valid identifier.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The number of type parameters in <paramref name="parts"/> is negative.</exception>
     public static string ToTypeName((string Identifier, int GenericParameterCount) parts)
         => ToTypeName(parts.Identifier, parts.GenericParameterCount);
 
@@ -33,6 +37,7 @@ public static partial class StringFormatHelper
     /// <param name="typeName">The type name.</param>
     /// <param name="parts">The identifier and the number of type parameters upon return.</param>
     /// <returns><see langword="true"/> if <paramref name="typeName"/> is valid; otherwise, <see langword="false"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="typeName"/> is <see langword="null"/>.</exception>
     public static bool TryParseTypeName(string typeName, out (string Identifier, int GenericParameterCount) parts)
     {
         ArgumentNullException.ThrowIfNull(typeName);

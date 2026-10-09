@@ -18,6 +18,7 @@ public static partial class StringFormatHelper
     /// </summary>
     /// <param name="typeParameterIndex">The index of the type parameter.</param>
     /// <param name="declaringTypeGenericParameterCount">The number of type parameters of the declaring type.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="typeParameterIndex"/> is negative, or is greater than or equal to <paramref name="declaringTypeGenericParameterCount"/>.</exception>
     public static string ToDeclaringTypeParameterType(int typeParameterIndex, int declaringTypeGenericParameterCount)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(typeParameterIndex);
@@ -31,6 +32,7 @@ public static partial class StringFormatHelper
     /// </summary>
     /// <param name="typeParameterIndex">The index of the type parameter.</param>
     /// <param name="methodGenericParameterCount">The number of type parameters of the method.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="typeParameterIndex"/> is negative, or is greater than or equal to <paramref name="methodGenericParameterCount"/>.</exception>
     public static string ToMethodParameterType(int typeParameterIndex, int methodGenericParameterCount)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(typeParameterIndex);
@@ -47,6 +49,9 @@ public static partial class StringFormatHelper
     /// <param name="parameters">The type arguments.</param>
     /// <param name="declaringTypeGenericParameterCount">The number of type parameters of the declaring type.</param>
     /// <param name="methodGenericParameterCount">The number of type parameters of the method.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="namespaceQualifiedName"/> is <see langword="null"/>, or <paramref name="parameters"/> contains a <see langword="null"/> element.</exception>
+    /// <exception cref="ArgumentException"><paramref name="namespaceQualifiedName"/> is not a valid namespace qualified name, <paramref name="identifier"/> is not a valid identifier, <paramref name="parameters"/> contains a string that is not a valid parameter type, or the nesting depth of the result exceeds <see cref="MaxNestingDepth"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="declaringTypeGenericParameterCount"/> or <paramref name="methodGenericParameterCount"/> is negative.</exception>
     public static string ToParameterType(string namespaceQualifiedName,
                                          string identifier,
                                          IEnumerable<string> parameters,
@@ -72,6 +77,9 @@ public static partial class StringFormatHelper
     /// Returns a parameter type built from either a type parameter index, or a namespace qualified name, an identifier and type arguments.
     /// </summary>
     /// <param name="parts">The type parameter index, the numbers of type parameters of the declaring type and of the method, the namespace qualified name, the identifier and the type arguments.</param>
+    /// <exception cref="ArgumentNullException">The type parameter index in <paramref name="parts"/> is negative, and the namespace qualified name is <see langword="null"/> or the type arguments contain a <see langword="null"/> element.</exception>
+    /// <exception cref="ArgumentException">The type parameter index in <paramref name="parts"/> is not negative, and the two numbers of type parameters are not such that exactly one of them is greater than zero. Or the index is negative, and the namespace qualified name, the identifier or one of the type arguments is not valid, or the nesting depth of the result exceeds <see cref="MaxNestingDepth"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The type parameter index in <paramref name="parts"/> is greater than or equal to the number of type parameters it applies to. Or the index is negative, and one of the two numbers of type parameters is negative.</exception>
     public static string ToParameterType((int TypeParameterIndex,
                                           int DeclaringTypeGenericParameterCount,
                                           int MethodGenericParameterCount,
@@ -107,6 +115,8 @@ public static partial class StringFormatHelper
     /// <param name="methodGenericParameterCount">The number of type parameters of the method.</param>
     /// <param name="parts">The type parameter indexes, the namespace qualified name, the identifier and the type arguments upon return.</param>
     /// <returns><see langword="true"/> if <paramref name="parameterType"/> is valid; otherwise, <see langword="false"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="parameterType"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="declaringTypeGenericParameterCount"/> or <paramref name="methodGenericParameterCount"/> is negative.</exception>
     public static bool TryParseParameterType(string parameterType,
                                              int declaringTypeGenericParameterCount,
                                              int methodGenericParameterCount,
@@ -116,7 +126,6 @@ public static partial class StringFormatHelper
                                                   string Identifier,
                                                   IEnumerable<string> Parameters) parts)
     {
-        ArgumentNullException.ThrowIfNull(parameterType);
         ArgumentOutOfRangeException.ThrowIfNegative(declaringTypeGenericParameterCount);
         ArgumentOutOfRangeException.ThrowIfNegative(methodGenericParameterCount);
 
@@ -133,6 +142,8 @@ public static partial class StringFormatHelper
                                                    string Identifier,
                                                    IEnumerable<string> Parameters) parts)
     {
+        ArgumentNullException.ThrowIfNull(parameterType);
+
         parts = (0, 0, string.Empty, string.Empty, []);
 
         if (parameterType.StartsWith(DoubleBacktick, StringComparison.Ordinal))

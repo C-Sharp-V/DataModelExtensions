@@ -12,6 +12,7 @@ public static partial class StringFormatHelper
     /// Returns a namespace qualified name built from identifiers.
     /// </summary>
     /// <param name="parts">The identifiers.</param>
+    /// <exception cref="ArgumentException"><paramref name="parts"/> is empty, or contains a string that is not a valid identifier.</exception>
     public static string ToNamespaceQualifiedName(IEnumerable<string> parts)
     {
         List<string> IdentifierList = [.. parts];
@@ -31,6 +32,7 @@ public static partial class StringFormatHelper
     /// <param name="namespaceQualifiedName">The namespace qualified name.</param>
     /// <param name="parts">The identifiers upon return.</param>
     /// <returns><see langword="true"/> if <paramref name="namespaceQualifiedName"/> is valid; otherwise, <see langword="false"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="namespaceQualifiedName"/> is <see langword="null"/>.</exception>
     public static bool TryParseNamespaceQualifiedName(string namespaceQualifiedName, out IEnumerable<string> parts)
     {
         ArgumentNullException.ThrowIfNull(namespaceQualifiedName);
