@@ -118,6 +118,33 @@ internal class MethodSignatureTest
     }
 
     [Test]
+    public void TestToNullParameters()
+    {
+        IEnumerable<string> NullCollection = Sample.CreateNull<IEnumerable<string>>();
+
+        Assert.That(() => StringFormatHelper.ToMethodSignature("Parse", methodGenericParameterCount: 0, NullCollection, declaringTypeGenericParameterCount: 0),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("parameters"));
+    }
+
+    [Test]
+    public void TestToFromTupleNullParameters()
+    {
+        IEnumerable<string> NullCollection = Sample.CreateNull<IEnumerable<string>>();
+
+        Assert.That(() => StringFormatHelper.ToMethodSignature(("Parse", 0, NullCollection), declaringTypeGenericParameterCount: 0),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("parameters"));
+    }
+
+    [Test]
+    public void TestToNullParameter()
+    {
+        string NullString = Sample.CreateNull<string>();
+
+        Assert.That(() => StringFormatHelper.ToMethodSignature("Parse", methodGenericParameterCount: 0, [StringType, NullString], declaringTypeGenericParameterCount: 0),
+                    Throws.ArgumentNullException);
+    }
+
+    [Test]
     public void TestToGenericConstructor()
         => Assert.That(() => StringFormatHelper.ToMethodSignature(Constructor, methodGenericParameterCount: 1, [], declaringTypeGenericParameterCount: 0),
                        Throws.TypeOf<ArgumentException>());

@@ -134,6 +134,37 @@ internal class ParameterTypeTest
         => Assert.That(() => StringFormatHelper.ToParameterType(Sample.Namespace, "String", [], declaringTypeGenericParameterCount: 0, Sample.NegativeCount),
                        Throws.TypeOf<ArgumentOutOfRangeException>());
 
+    [Test]
+    public void TestToNullTypeArguments()
+    {
+        IEnumerable<string> NullCollection = Sample.CreateNull<IEnumerable<string>>();
+
+        Assert.That(() => StringFormatHelper.ToParameterType(Sample.Namespace, "String", NullCollection, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("parameters"));
+    }
+
+    [Test]
+    public void TestToFromTupleNullTypeArguments()
+    {
+        IEnumerable<string> NullCollection = Sample.CreateNull<IEnumerable<string>>();
+
+        Assert.That(() => StringFormatHelper.ToParameterType((-1, 0, 0, Sample.Namespace, "String", NullCollection)),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("parameters"));
+    }
+
+    [Test]
+    public void TestToNullTypeArgument()
+    {
+        string NullString = Sample.CreateNull<string>();
+
+        Assert.That(() => StringFormatHelper.ToParameterType(GenericNamespace,
+                                                             "Dictionary",
+                                                             ["System.String", NullString],
+                                                             declaringTypeGenericParameterCount: 0,
+                                                             methodGenericParameterCount: 0),
+                    Throws.ArgumentNullException);
+    }
+
     [TestCase("not valid", 1, 1)]
     [TestCase("String", 1, 1)]
     [TestCase("System.String{}", 1, 1)]

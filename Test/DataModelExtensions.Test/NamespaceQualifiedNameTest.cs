@@ -37,6 +37,15 @@ internal class NamespaceQualifiedNameTest
     public void TestToEmptyCollection()
         => Assert.That(() => StringFormatHelper.ToNamespaceQualifiedName([]), Throws.TypeOf<ArgumentException>());
 
+    [Test]
+    public void TestToNullCollection()
+    {
+        IEnumerable<string> NullCollection = Sample.CreateNull<IEnumerable<string>>();
+
+        Assert.That(() => StringFormatHelper.ToNamespaceQualifiedName(NullCollection),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("parts"));
+    }
+
     [TestCase("1x")]
     [TestCase("a.b")]
     [TestCase("a b")]

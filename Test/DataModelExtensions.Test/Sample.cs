@@ -14,6 +14,14 @@ internal static class Sample
     public const string Invalid = "not valid";
     public const int NegativeCount = -1;
 
+    // The elements of a new array are null, and the compiler does not track that: this returns null as a non-nullable type without a diagnostic.
+    public static T CreateNull<T>()
+        where T : class
+    {
+        T[] Holder = new T[1];
+        return Holder[0];
+    }
+
     public static FullTypeName CreateFullTypeName(string typeName = "ArgumentException")
         => new(Namespace, typeName);
 
