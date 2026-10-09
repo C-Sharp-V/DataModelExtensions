@@ -1,0 +1,49 @@
+namespace CSharpV.Models.Test;
+
+internal static class Sample
+{
+    public const string Namespace = "System";
+    public const string OtherNamespace = "System.Text";
+    public const string GenericNamespace = "System.Collections.Generic";
+    public const string TypeName = "Int32";
+    public const string GenericTypeName = "List`1";
+    public const string MethodSignature = "Parse(System.String)";
+    public const string DeclaringTypeParameterMethodSignature = "Add(`0)";
+    public const string TypeSignature = "System.Int32";
+    public const string GenericTypeSignature = "System.Collections.Generic.List`1";
+    public const string Invalid = "not valid";
+    public const int NegativeCount = -1;
+
+    public static FullTypeName CreateFullTypeName(string typeName = "ArgumentException")
+        => new(Namespace, typeName);
+
+    public static FullMethodName CreateFullMethodName(string signature = MethodSignature)
+        => new(Namespace, TypeName, signature);
+
+    public static FullMethodName CreateGenericFullMethodName(string signature = DeclaringTypeParameterMethodSignature)
+        => new(GenericNamespace, GenericTypeName, signature);
+
+    public static Precondition CreatePrecondition(string condition = "value is not null")
+        => new(condition, CreateFullTypeName("ArgumentNullException"), "The value is not null.");
+
+    public static Postcondition CreatePostcondition(string condition = "result >= 0")
+        => new(condition, "The result is not negative.");
+
+    public static MethodContract CreateMethodContract(string signature = MethodSignature)
+        => new(signature, InheritDoc: null, [CreatePrecondition()], [CreatePostcondition()], [CreateFullTypeName()], NoThrow: false);
+
+    public static MethodContract CreateInheritingMethodContract()
+        => new(MethodSignature, CreateFullMethodName(), [], [], [], NoThrow: false);
+
+    public static TypeContract CreateTypeContract(string signature = TypeSignature)
+        => new(signature, [CreateMethodContract()]);
+
+    public static TypeContract CreateGenericTypeContract()
+        => new(GenericTypeSignature, [CreateMethodContract(DeclaringTypeParameterMethodSignature)]);
+
+    public static NamespaceContract CreateNamespaceContract(string @namespace = Namespace)
+        => new(@namespace, [CreateTypeContract()]);
+
+    public static AssemblyContract CreateAssemblyContract()
+        => new("0123456789ABCDEF", "System.Runtime", "10.0.0.0", [CreateNamespaceContract()]);
+}
