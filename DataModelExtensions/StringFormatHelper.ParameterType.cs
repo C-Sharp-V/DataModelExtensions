@@ -9,6 +9,11 @@ using System.Collections.Generic;
 public static partial class StringFormatHelper
 {
     /// <summary>
+    /// Gets the greatest nesting depth accepted in a parameter type.
+    /// </summary>
+    public static int MaxNestingDepth { get; internal set; } = 64;
+
+    /// <summary>
     /// Returns the parameter type that refers to a type parameter of the declaring type.
     /// </summary>
     /// <param name="typeParameterIndex">The index of the type parameter.</param>

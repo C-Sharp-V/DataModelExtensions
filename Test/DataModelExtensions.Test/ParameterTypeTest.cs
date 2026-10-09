@@ -13,6 +13,10 @@ internal class ParameterTypeTest
     private const string GenericType = "System.Collections.Generic.Dictionary{`0,``0}";
     private const string NestedGenericType = "System.Collections.Generic.List{`0}";
 
+    [Test]
+    public void TestMaxNestingDepthDefault()
+        => Assert.That(StringFormatHelper.MaxNestingDepth, Is.EqualTo(64));
+
     [TestCase(0, 1, ExpectedResult = "`0")]
     [TestCase(1, 2, ExpectedResult = "`1")]
     [TestCase(9, 10, ExpectedResult = "`9")]
