@@ -1,7 +1,5 @@
 namespace CSharpV.Models;
 
-using System;
-
 /// <summary>
 /// Provides validation extensions for the classes of the data model.
 /// </summary>
@@ -18,23 +16,19 @@ public static partial class DataModelExtensions
         /// Gets a value indicating whether the <see cref="FullTypeName.Namespace"/> member is valid.
         /// </summary>
         public bool IsNamespaceValid
-            => NotImplemented(fullTypeName);
+            => StringFormatHelper.TryParseNamespaceQualifiedName(fullTypeName.Namespace, out _);
 
         /// <summary>
         /// Gets a value indicating whether the <see cref="FullTypeName.TypeName"/> member is valid.
         /// </summary>
         public bool IsTypeNameValid
-            => NotImplemented(fullTypeName);
+            => StringFormatHelper.TryParseTypeName(fullTypeName.TypeName, out _);
 
         /// <summary>
         /// Gets a value indicating whether the entire instance is valid.
         /// </summary>
         public bool IsValid
-            => NotImplemented(fullTypeName);
+            => fullTypeName.IsNamespaceValid && fullTypeName.IsTypeNameValid;
     }
 #pragma warning restore CA1034
-
-    // A property stub cannot throw NotImplementedException itself: the analyzers reject it in a getter (CA1065), and require the getter to use its instance (CA1822).
-    private static bool NotImplemented(object instance)
-        => throw new NotImplementedException();
 }

@@ -16,19 +16,19 @@ public static partial class DataModelExtensions
         /// Gets a value indicating whether the <see cref="Precondition.Condition"/> member is the empty string.
         /// </summary>
         public bool IsConditionEmpty
-            => NotImplemented(precondition);
+            => precondition.Condition.Length == 0;
 
         /// <summary>
         /// Gets a value indicating whether the <see cref="Precondition.Exception"/> member is valid.
         /// </summary>
         public bool IsExceptionValid
-            => NotImplemented(precondition);
+            => precondition.Exception.IsValid;
 
         /// <summary>
         /// Gets a value indicating whether the entire instance is valid.
         /// </summary>
         public bool IsValid
-            => NotImplemented(precondition);
+            => !precondition.IsConditionEmpty && precondition.IsExceptionValid;
     }
 #pragma warning restore CA1034
 }

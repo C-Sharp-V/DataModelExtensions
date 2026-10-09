@@ -16,13 +16,13 @@ public static partial class DataModelExtensions
         /// Gets a value indicating whether the <see cref="Postcondition.Condition"/> member is the empty string.
         /// </summary>
         public bool IsConditionEmpty
-            => NotImplemented(postcondition);
+            => postcondition.Condition.Length == 0;
 
         /// <summary>
         /// Gets a value indicating whether the entire instance is valid.
         /// </summary>
         public bool IsValid
-            => NotImplemented(postcondition);
+            => !postcondition.IsConditionEmpty;
     }
 #pragma warning restore CA1034
 }

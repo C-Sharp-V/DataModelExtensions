@@ -1,5 +1,7 @@
 namespace CSharpV.Models;
 
+using System.Linq;
+
 /// <content>
 /// Contains the extension for <see cref="NamespaceContract"/>.
 /// </content>
@@ -16,19 +18,21 @@ public static partial class DataModelExtensions
         /// Gets a value indicating whether the <see cref="NamespaceContract.Namespace"/> member is valid.
         /// </summary>
         public bool IsNamespaceValid
-            => NotImplemented(namespaceContract);
+            => StringFormatHelper.TryParseNamespaceQualifiedName(namespaceContract.Namespace, out _);
 
         /// <summary>
         /// Gets a value indicating whether the <see cref="NamespaceContract.Types"/> member is valid.
         /// </summary>
         public bool IsTypesValid
-            => NotImplemented(namespaceContract);
+            => namespaceContract.IsNamespaceValid
+                ? namespaceContract.Types.All(p => p.IsValidForNamespace(namespaceContract.Namespace))
+                : namespaceContract.Types.All(p => p.IsValid);
 
         /// <summary>
         /// Gets a value indicating whether the entire instance is valid.
         /// </summary>
         public bool IsValid
-            => NotImplemented(namespaceContract);
+            => namespaceContract.IsNamespaceValid && namespaceContract.IsTypesValid;
     }
 #pragma warning restore CA1034
 }

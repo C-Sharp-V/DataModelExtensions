@@ -1,5 +1,7 @@
 namespace CSharpV.Models;
 
+using System.Linq;
+
 /// <content>
 /// Contains the extension for <see cref="AssemblyContract"/>.
 /// </content>
@@ -18,13 +20,13 @@ public static partial class DataModelExtensions
         /// Gets a value indicating whether the <see cref="AssemblyContract.Namespaces"/> member is valid.
         /// </summary>
         public bool IsNamespacesValid
-            => NotImplemented(assemblyContract);
+            => assemblyContract.Namespaces.All(p => p.IsValid);
 
         /// <summary>
         /// Gets a value indicating whether the entire instance is valid.
         /// </summary>
         public bool IsValid
-            => NotImplemented(assemblyContract);
+            => assemblyContract.IsNamespacesValid;
     }
 #pragma warning restore CA1034
 }

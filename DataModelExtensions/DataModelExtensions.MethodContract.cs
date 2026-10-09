@@ -1,6 +1,7 @@
 namespace CSharpV.Models;
 
 using System;
+using System.Linq;
 
 /// <content>
 /// Contains the extension for <see cref="MethodContract"/>.
@@ -18,51 +19,68 @@ public static partial class DataModelExtensions
         /// Gets a value indicating whether the <see cref="MethodContract.Signature"/> member is valid, when the number of type parameters of the declaring type is not known.
         /// </summary>
         public bool IsSignatureValid
-            => NotImplemented(methodContract);
+            => methodContract.IsSignatureValidForDeclaringType(int.MaxValue);
 
         /// <summary>
         /// Gets a value indicating whether the <see cref="MethodContract.InheritDoc"/> member is valid.
         /// </summary>
         public bool IsInheritDocValid
-            => NotImplemented(methodContract);
+            => methodContract.InheritDoc is null || methodContract.InheritDoc.IsValid;
 
         /// <summary>
         /// Gets a value indicating whether the <see cref="MethodContract.Preconditions"/> member is valid.
         /// </summary>
         public bool IsPreconditionsValid
-            => NotImplemented(methodContract);
+            => methodContract.Preconditions.All(p => p.IsValid);
 
         /// <summary>
         /// Gets a value indicating whether the <see cref="MethodContract.Postconditions"/> member is valid.
         /// </summary>
         public bool IsPostconditionsValid
-            => NotImplemented(methodContract);
+            => methodContract.Postconditions.All(p => p.IsValid);
 
         /// <summary>
         /// Gets a value indicating whether the <see cref="MethodContract.Exceptions"/> member is valid.
         /// </summary>
         public bool IsExceptionsValid
-            => NotImplemented(methodContract);
+            => methodContract.Exceptions.All(p => p.IsValid);
 
         /// <summary>
         /// Gets a value indicating whether the entire instance is valid, when the number of type parameters of the declaring type is not known.
         /// </summary>
         public bool IsValid
-            => NotImplemented(methodContract);
+            => methodContract.IsValidForDeclaringType(int.MaxValue);
 
         /// <summary>
         /// Checks whether the <see cref="MethodContract.Signature"/> member is valid for a declaring type with the specified number of type parameters.
         /// </summary>
         /// <param name="declaringTypeGenericParameterCount">The number of type parameters of the declaring type.</param>
         public bool IsSignatureValidForDeclaringType(int declaringTypeGenericParameterCount)
-            => throw new NotImplementedException();
+            => StringFormatHelper.TryParseMethodSignature(methodContract.Signature, declaringTypeGenericParameterCount, out _);
 
         /// <summary>
         /// Checks whether the entire instance is valid for a declaring type with the specified number of type parameters.
         /// </summary>
         /// <param name="declaringTypeGenericParameterCount">The number of type parameters of the declaring type.</param>
         public bool IsValidForDeclaringType(int declaringTypeGenericParameterCount)
-            => throw new NotImplementedException();
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(declaringTypeGenericParameterCount);
+
+            return methodContract.IsSignatureValidForDeclaringType(declaringTypeGenericParameterCount) &&
+                   methodContract.IsInheritDocValid &&
+                   methodContract.IsPreconditionsValid &&
+                   methodContract.IsPostconditionsValid &&
+                   methodContract.IsExceptionsValid &&
+                   IsConsistent(methodContract);
+        }
     }
 #pragma warning restore CA1034
+
+    private static bool IsConsistent(MethodContract methodContract)
+        => methodContract.InheritDoc is null
+            ? !methodContract.NoThrow || methodContract.Exceptions.IsEmpty
+            : methodContract.Preconditions.IsEmpty &&
+              methodContract.Postconditions.IsEmpty &&
+              methodContract.Exceptions.IsEmpty &&
+              !methodContract.NoThrow;
 }

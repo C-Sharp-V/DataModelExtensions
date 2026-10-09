@@ -13,14 +13,19 @@ public static partial class StringFormatHelper
     /// <param name="identifier">The identifier.</param>
     /// <param name="genericParameterCount">The number of type parameters.</param>
     public static string ToTypeName(string identifier, int genericParameterCount)
-        => throw new NotImplementedException();
+    {
+        ThrowIfInvalidIdentifier(identifier);
+        ArgumentOutOfRangeException.ThrowIfNegative(genericParameterCount);
+
+        return genericParameterCount > 0 ? $"{identifier}{Backtick}{genericParameterCount}" : identifier;
+    }
 
     /// <summary>
     /// Returns a type name built from an identifier and a number of type parameters.
     /// </summary>
     /// <param name="parts">The identifier and the number of type parameters.</param>
     public static string ToTypeName((string Identifier, int GenericParameterCount) parts)
-        => throw new NotImplementedException();
+        => ToTypeName(parts.Identifier, parts.GenericParameterCount);
 
     /// <summary>
     /// Gets the identifier and the number of type parameters of a type name.
@@ -29,5 +34,21 @@ public static partial class StringFormatHelper
     /// <param name="parts">The identifier and the number of type parameters upon return.</param>
     /// <returns><see langword="true"/> if <paramref name="typeName"/> is valid; otherwise, <see langword="false"/>.</returns>
     public static bool TryParseTypeName(string typeName, out (string Identifier, int GenericParameterCount) parts)
-        => throw new NotImplementedException();
+    {
+        ArgumentNullException.ThrowIfNull(typeName);
+
+        int BacktickIndex = typeName.IndexOf(Backtick, StringComparison.Ordinal);
+        string Identifier = BacktickIndex < 0 ? typeName : typeName[..BacktickIndex];
+        int GenericParameterCount = 0;
+        bool IsCountValid = BacktickIndex < 0 || TryParseNumber(typeName[(BacktickIndex + 1)..], minimum: 1, out GenericParameterCount);
+
+        if (IsCountValid && IdentifierHelper.IsValidIdentifier(Identifier))
+        {
+            parts = (Identifier, GenericParameterCount);
+            return true;
+        }
+
+        parts = (string.Empty, 0);
+        return false;
+    }
 }

@@ -14,7 +14,12 @@ public static partial class StringFormatHelper
     /// <param name="typeParameterIndex">The index of the type parameter.</param>
     /// <param name="declaringTypeGenericParameterCount">The number of type parameters of the declaring type.</param>
     public static string ToDeclaringTypeParameterType(int typeParameterIndex, int declaringTypeGenericParameterCount)
-        => throw new NotImplementedException();
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(typeParameterIndex);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(typeParameterIndex, declaringTypeGenericParameterCount);
+
+        return $"{Backtick}{typeParameterIndex}";
+    }
 
     /// <summary>
     /// Returns the parameter type that refers to a type parameter of the method.
@@ -22,7 +27,12 @@ public static partial class StringFormatHelper
     /// <param name="typeParameterIndex">The index of the type parameter.</param>
     /// <param name="methodGenericParameterCount">The number of type parameters of the method.</param>
     public static string ToMethodParameterType(int typeParameterIndex, int methodGenericParameterCount)
-        => throw new NotImplementedException();
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(typeParameterIndex);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(typeParameterIndex, methodGenericParameterCount);
+
+        return $"{DoubleBacktick}{typeParameterIndex}";
+    }
 
     /// <summary>
     /// Returns a parameter type built from a namespace qualified name, an identifier and type arguments.
@@ -37,7 +47,21 @@ public static partial class StringFormatHelper
                                          IEnumerable<string> parameters,
                                          int declaringTypeGenericParameterCount,
                                          int methodGenericParameterCount)
-        => throw new NotImplementedException();
+    {
+        ThrowIfInvalidNamespace(namespaceQualifiedName);
+        ThrowIfInvalidIdentifier(identifier);
+        ArgumentOutOfRangeException.ThrowIfNegative(declaringTypeGenericParameterCount);
+        ArgumentOutOfRangeException.ThrowIfNegative(methodGenericParameterCount);
+
+        List<string> TypeArgumentList = [.. parameters];
+        ThrowIfInvalidParameterTypeList(TypeArgumentList, declaringTypeGenericParameterCount, methodGenericParameterCount, nameof(parameters));
+
+        string TypeArguments = TypeArgumentList.Count > 0
+            ? $"{TypeArgumentsStart}{string.Join(ListSeparator, TypeArgumentList)}{TypeArgumentsEnd}"
+            : string.Empty;
+
+        return $"{namespaceQualifiedName}{Separator}{identifier}{TypeArguments}";
+    }
 
     /// <summary>
     /// Returns a parameter type built from either a type parameter index, or a namespace qualified name, an identifier and type arguments.
@@ -49,7 +73,26 @@ public static partial class StringFormatHelper
                                           string NamespaceQualifiedName,
                                           string Identifier,
                                           IEnumerable<string> Parameters) parts)
-        => throw new NotImplementedException();
+    {
+        if (parts.TypeParameterIndex < 0)
+        {
+            return ToParameterType(parts.NamespaceQualifiedName,
+                                   parts.Identifier,
+                                   parts.Parameters,
+                                   parts.DeclaringTypeGenericParameterCount,
+                                   parts.MethodGenericParameterCount);
+        }
+
+        bool IsDeclaringTypeParameter = parts.DeclaringTypeGenericParameterCount > 0;
+        bool IsMethodParameter = parts.MethodGenericParameterCount > 0;
+
+        return (IsDeclaringTypeParameter, IsMethodParameter) switch
+        {
+            (true, false) => ToDeclaringTypeParameterType(parts.TypeParameterIndex, parts.DeclaringTypeGenericParameterCount),
+            (false, true) => ToMethodParameterType(parts.TypeParameterIndex, parts.MethodGenericParameterCount),
+            _ => throw new ArgumentException("A type parameter index requires exactly one of the two numbers of type parameters to be greater than zero.", nameof(parts)),
+        };
+    }
 
     /// <summary>
     /// Gets either the type parameter index, or the namespace qualified name, the identifier and the type arguments of a parameter type.
@@ -67,5 +110,43 @@ public static partial class StringFormatHelper
                                                   string NamespaceQualifiedName,
                                                   string Identifier,
                                                   IEnumerable<string> Parameters) parts)
-        => throw new NotImplementedException();
+    {
+        ArgumentNullException.ThrowIfNull(parameterType);
+        ArgumentOutOfRangeException.ThrowIfNegative(declaringTypeGenericParameterCount);
+        ArgumentOutOfRangeException.ThrowIfNegative(methodGenericParameterCount);
+
+        parts = (0, 0, string.Empty, string.Empty, []);
+
+        if (parameterType.StartsWith(DoubleBacktick, StringComparison.Ordinal))
+        {
+            if (!TryParseTypeParameterIndex(parameterType[DoubleBacktick.Length..], methodGenericParameterCount, out int MethodTypeParameterIndex))
+                return false;
+
+            parts = (IgnoredValue, MethodTypeParameterIndex, string.Empty, string.Empty, []);
+            return true;
+        }
+
+        if (parameterType.StartsWith(Backtick))
+        {
+            if (!TryParseTypeParameterIndex(parameterType[1..], declaringTypeGenericParameterCount, out int DeclaringTypeParameterIndex))
+                return false;
+
+            parts = (DeclaringTypeParameterIndex, IgnoredValue, string.Empty, string.Empty, []);
+            return true;
+        }
+
+        if (!TrySplitArguments(parameterType, TypeArgumentsStart, TypeArgumentsEnd, out string Head, out List<string> TypeArgumentList) ||
+            !TrySplitNamespace(Head, out string NamespaceQualifiedName, out string Identifier) ||
+            !IdentifierHelper.IsValidIdentifier(Identifier) ||
+            !IsValidParameterTypeList(TypeArgumentList, declaringTypeGenericParameterCount, methodGenericParameterCount))
+        {
+            return false;
+        }
+
+        parts = (IgnoredValue, IgnoredValue, NamespaceQualifiedName, Identifier, TypeArgumentList);
+        return true;
+    }
+
+    private static bool TryParseTypeParameterIndex(string text, int genericParameterCount, out int typeParameterIndex)
+        => TryParseNumber(text, minimum: 0, out typeParameterIndex) && typeParameterIndex < genericParameterCount;
 }

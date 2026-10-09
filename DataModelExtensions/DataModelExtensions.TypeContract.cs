@@ -1,6 +1,7 @@
 namespace CSharpV.Models;
 
 using System;
+using System.Linq;
 
 /// <content>
 /// Contains the extension for <see cref="TypeContract"/>.
@@ -18,33 +19,40 @@ public static partial class DataModelExtensions
         /// Gets a value indicating whether the <see cref="TypeContract.Signature"/> member is valid, when the namespace that contains the type is not known.
         /// </summary>
         public bool IsSignatureValid
-            => NotImplemented(typeContract);
+            => StringFormatHelper.TryParseDeclaringTypeSignature(typeContract.Signature, out _);
 
         /// <summary>
         /// Gets a value indicating whether the <see cref="TypeContract.Methods"/> member is valid.
         /// </summary>
         public bool IsMethodsValid
-            => NotImplemented(typeContract);
+            => StringFormatHelper.TryParseDeclaringTypeSignature(typeContract.Signature, out (string NamespaceQualifiedName, string Identifier, int GenericParameterCount) Parts)
+                ? IsMethodsValidForDeclaringType(typeContract, Parts.GenericParameterCount)
+                : typeContract.Methods.All(p => p.IsValid);
 
         /// <summary>
         /// Gets a value indicating whether the entire instance is valid, when the namespace that contains the type is not known.
         /// </summary>
         public bool IsValid
-            => NotImplemented(typeContract);
+            => StringFormatHelper.TryParseDeclaringTypeSignature(typeContract.Signature, out (string NamespaceQualifiedName, string Identifier, int GenericParameterCount) Parts) &&
+               IsMethodsValidForDeclaringType(typeContract, Parts.GenericParameterCount);
 
         /// <summary>
         /// Checks whether the <see cref="TypeContract.Signature"/> member is valid for a type in the specified namespace.
         /// </summary>
         /// <param name="namespaceQualifiedName">The qualified name of the namespace that contains the type.</param>
         public bool IsSignatureValidForNamespace(string namespaceQualifiedName)
-            => throw new NotImplementedException();
+            => StringFormatHelper.TryParseDeclaringTypeSignature(typeContract.Signature, out (string NamespaceQualifiedName, string Identifier, int GenericParameterCount) Parts) &&
+               string.Equals(Parts.NamespaceQualifiedName, namespaceQualifiedName, StringComparison.Ordinal);
 
         /// <summary>
         /// Checks whether the entire instance is valid for a type in the specified namespace.
         /// </summary>
         /// <param name="namespaceQualifiedName">The qualified name of the namespace that contains the type.</param>
         public bool IsValidForNamespace(string namespaceQualifiedName)
-            => throw new NotImplementedException();
+            => typeContract.IsSignatureValidForNamespace(namespaceQualifiedName) && typeContract.IsValid;
     }
 #pragma warning restore CA1034
+
+    private static bool IsMethodsValidForDeclaringType(TypeContract typeContract, int declaringTypeGenericParameterCount)
+        => typeContract.Methods.All(p => p.IsValidForDeclaringType(declaringTypeGenericParameterCount));
 }

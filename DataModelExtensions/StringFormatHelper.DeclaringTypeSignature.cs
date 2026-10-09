@@ -14,14 +14,20 @@ public static partial class StringFormatHelper
     /// <param name="identifier">The identifier.</param>
     /// <param name="genericParameterCount">The number of type parameters.</param>
     public static string ToDeclaringTypeSignature(string namespaceQualifiedName, string identifier, int genericParameterCount)
-        => throw new NotImplementedException();
+    {
+        ThrowIfInvalidNamespace(namespaceQualifiedName);
+        ThrowIfInvalidIdentifier(identifier);
+        ArgumentOutOfRangeException.ThrowIfNegative(genericParameterCount);
+
+        return $"{namespaceQualifiedName}{Separator}{ToTypeName(identifier, genericParameterCount)}";
+    }
 
     /// <summary>
     /// Returns a declaring type signature built from a namespace qualified name, an identifier and a number of type parameters.
     /// </summary>
     /// <param name="parts">The namespace qualified name, the identifier and the number of type parameters.</param>
     public static string ToDeclaringTypeSignature((string NamespaceQualifiedName, string Identifier, int GenericParameterCount) parts)
-        => throw new NotImplementedException();
+        => ToDeclaringTypeSignature(parts.NamespaceQualifiedName, parts.Identifier, parts.GenericParameterCount);
 
     /// <summary>
     /// Gets the namespace qualified name, the identifier and the number of type parameters of a declaring type signature.
@@ -31,5 +37,17 @@ public static partial class StringFormatHelper
     /// <returns><see langword="true"/> if <paramref name="declaringTypeSignature"/> is valid; otherwise, <see langword="false"/>.</returns>
     public static bool TryParseDeclaringTypeSignature(string declaringTypeSignature,
                                                       out (string NamespaceQualifiedName, string Identifier, int GenericParameterCount) parts)
-        => throw new NotImplementedException();
+    {
+        ArgumentNullException.ThrowIfNull(declaringTypeSignature);
+
+        if (TrySplitNamespace(declaringTypeSignature, out string NamespaceQualifiedName, out string TypeName) &&
+            TryParseTypeName(TypeName, out (string Identifier, int GenericParameterCount) TypeNameParts))
+        {
+            parts = (NamespaceQualifiedName, TypeNameParts.Identifier, TypeNameParts.GenericParameterCount);
+            return true;
+        }
+
+        parts = (string.Empty, string.Empty, 0);
+        return false;
+    }
 }

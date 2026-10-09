@@ -13,7 +13,17 @@ public static partial class StringFormatHelper
     /// </summary>
     /// <param name="parts">The identifiers.</param>
     public static string ToNamespaceQualifiedName(IEnumerable<string> parts)
-        => throw new NotImplementedException();
+    {
+        List<string> IdentifierList = [.. parts];
+
+        if (IdentifierList.Count == 0)
+            throw new ArgumentException("A namespace qualified name contains at least one identifier.", nameof(parts));
+
+        foreach (string Identifier in IdentifierList)
+            ThrowIfInvalidIdentifier(Identifier, nameof(parts));
+
+        return string.Join(Separator, IdentifierList);
+    }
 
     /// <summary>
     /// Gets the identifiers of a namespace qualified name.
@@ -22,5 +32,18 @@ public static partial class StringFormatHelper
     /// <param name="parts">The identifiers upon return.</param>
     /// <returns><see langword="true"/> if <paramref name="namespaceQualifiedName"/> is valid; otherwise, <see langword="false"/>.</returns>
     public static bool TryParseNamespaceQualifiedName(string namespaceQualifiedName, out IEnumerable<string> parts)
-        => throw new NotImplementedException();
+    {
+        ArgumentNullException.ThrowIfNull(namespaceQualifiedName);
+
+        string[] IdentifierList = namespaceQualifiedName.Split(Separator);
+
+        if (Array.TrueForAll(IdentifierList, IdentifierHelper.IsValidIdentifier))
+        {
+            parts = IdentifierList;
+            return true;
+        }
+
+        parts = [];
+        return false;
+    }
 }
