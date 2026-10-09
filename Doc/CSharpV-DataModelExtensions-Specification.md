@@ -221,6 +221,7 @@ Parameter types can be generated or parsed using the methods below.
 + The `parameters` collection can be empty.
 + `declaringTypeGenericParameterCount` and `methodGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
 + All elements in `parameters` must be valid parameter types, otherwise the method throws `ArgumentException`. An element is valid if `TryParseParameterType` returns `true` for it with the same values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`.
++ The nesting depth of the resulting parameter type must not exceed `MaxNestingDepth`, otherwise the method throws `ArgumentException`. See the [Nesting Depth Limit](#nesting-depth-limit) section.
 
 `string ToParameterType((int TypeParameterIndex, int DeclaringTypeGenericParameterCount, int MethodGenericParameterCount, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) parts)` is a shortcut to one of the three methods above that returns the same result after deconstructing `parts`, according to the rules below:
 + If `TypeParameterIndex` is greater than or equal to zero after deconstruction, one of the following methods is used:
@@ -233,6 +234,7 @@ Parameter types can be generated or parsed using the methods below.
 + `declaringTypeGenericParameterCount` and `methodGenericParameterCount` represent the number of type parameters for the enclosing declaring type, and the method, respectively. They must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
 + The method returns `false` if the string is not a valid parameter type, otherwise it returns `true` and fills `parts` with the parsed values.
 + The method returns `false` if the string contains curly brackets `{}` but no type arguments in `Parameters`.
++ The method returns `false` if the nesting depth of the parameter type exceeds `MaxNestingDepth`. See the [Nesting Depth Limit](#nesting-depth-limit) section.
 + A parameter type that refers to a type parameter is valid only if its index is less than `declaringTypeGenericParameterCount` or `methodGenericParameterCount`, whichever applies. A parameter type with type arguments is valid only if each type argument is itself a valid parameter type for the same counts; this applies recursively to nested type arguments.
 + If the method returns `true`:
   * If both `DeclaringTypeParameterIndex` and `MethodTypeParameterIndex` are less than zero, then these values should be ignored, and `NamespaceQualifiedName`, `Identifier` and `Parameters` contain valid values.
@@ -250,6 +252,29 @@ Conversely, if `TryParseParameterType` returns `true` for a string and given val
 + If both `DeclaringTypeParameterIndex` and `MethodTypeParameterIndex` are less than zero, the tuple can start with `-1`, the values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, followed by values from `NamespaceQualifiedName`, `Identifier` and `Parameters`.
 + If `DeclaringTypeParameterIndex` is greater than or equal to zero, the tuple can start with its value, followed by the value of `declaringTypeGenericParameterCount`, followed by `0` and empty values for `NamespaceQualifiedName`, `Identifier` and `Parameters`.
 + If `MethodTypeParameterIndex` is greater than or equal to zero, the tuple can start with its value, followed by `0`, then the value of `methodGenericParameterCount`, and finally by empty values for `NamespaceQualifiedName`, `Identifier` and `Parameters`.
+
+### Nesting Depth Limit
+
+Parameter types can be nested: a type argument is itself a parameter type, and can have its own type arguments. Since a string can come from input that the caller does not control, such as a file provided by a user, the nesting depth accepted by the string format helper must be limited. This bounds the recursion depth needed to validate a string, whatever its content, and so prevents a stack overflow.
+
+The nesting depth of a parameter type is defined as follows:
++ A parameter type that refers to a type parameter, or that has no type arguments, has a nesting depth of zero.
++ A parameter type with type arguments has a nesting depth of one plus the greatest nesting depth of its type arguments.
+
+For example, `System.String` and `` `0 `` have a nesting depth of zero, `System.Collections.Generic.List{System.String}` has a nesting depth of one, and ``System.Collections.Generic.List{System.Collections.Generic.List{`0}}`` has a nesting depth of two.
+
+`int MaxNestingDepth` is a static property of the `StringFormatHelper` class that returns the greatest nesting depth accepted. Its value is `64`. Clients can read this property but cannot change it.
+
+A parameter type whose nesting depth is greater than `MaxNestingDepth` is not valid (a nesting depth equal to `MaxNestingDepth` is accepted), even though it follows the format described in the data model specification. As a consequence:
++ `TryParseParameterType` returns `false` for such a parameter type.
++ `TryParseMethodSignature` returns `false` for a method signature that contains such a parameter type. The parentheses of a method signature do not count as a nesting level: the limit applies to each parameter type separately.
++ `ToParameterType` and `ToMethodSignature` throw `ArgumentException` if one of the elements of `parameters` is such a parameter type, as for any other invalid element.
++ `ToParameterType` throws `ArgumentException` if the parameter type it would return is such a parameter type. This happens when one of the elements of `parameters` has a nesting depth equal to `MaxNestingDepth`: the element is valid, but the result has one more level.
++ All extension properties and methods that validate a method signature consider it invalid.
+
+Methods that build a string and methods that parse it remain inverses of each other, since they apply the same limit.
+
+Note: `MaxNestingDepth` is a property and not a constant so that a future version of the extensions can change its value without requiring clients to be compiled again.
 
 ### Declaring Type Signature
 
