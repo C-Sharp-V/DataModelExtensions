@@ -25,8 +25,10 @@ internal class DeclaringTypeSignatureTest
     public void TestToInvalidNamespace(string namespaceQualifiedName)
     {
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => StringFormatHelper.ToDeclaringTypeSignature(namespaceQualifiedName, "Int32", genericParameterCount: 0), Throws.TypeOf<ArgumentException>());
-        Assert.That(() => StringFormatHelper.ToDeclaringTypeSignature((namespaceQualifiedName, "Int32", 0)), Throws.TypeOf<ArgumentException>());
+        Assert.That(() => StringFormatHelper.ToDeclaringTypeSignature(namespaceQualifiedName, "Int32", genericParameterCount: 0),
+                    Throws.ArgumentException.With.Property(nameof(ArgumentException.Message)).EqualTo($"'{namespaceQualifiedName}' is not a valid namespace qualified name. (Parameter 'namespaceQualifiedName')"));
+        Assert.That(() => StringFormatHelper.ToDeclaringTypeSignature((namespaceQualifiedName, "Int32", 0)),
+                    Throws.ArgumentException.With.Property(nameof(ArgumentException.Message)).EqualTo($"'{namespaceQualifiedName}' is not a valid namespace qualified name. (Parameter 'namespaceQualifiedName')"));
     }
 
     [Test]
@@ -109,6 +111,18 @@ internal class DeclaringTypeSignatureTest
         Assert.That(Parts.GenericParameterCount, Is.Zero);
     }
 
+    [TestCase("Int32")]
+    public void TestTryParseInvalid2(string declaringTypeSignature)
+    {
+        bool IsValid = StringFormatHelper.TryParseDeclaringTypeSignature(declaringTypeSignature, out (string NamespaceQualifiedName, string Identifier, int GenericParameterCount) Parts);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsValid, Is.False);
+        Assert.That(Parts.NamespaceQualifiedName, Is.Empty);
+        Assert.That(Parts.Identifier, Is.Empty);
+        Assert.That(Parts.GenericParameterCount, Is.Zero);
+    }
+
     [Test]
     public void TestTryParseEmpty()
     {
@@ -119,6 +133,15 @@ internal class DeclaringTypeSignatureTest
         Assert.That(Parts.NamespaceQualifiedName, Is.Empty);
         Assert.That(Parts.Identifier, Is.Empty);
         Assert.That(Parts.GenericParameterCount, Is.Zero);
+    }
+
+    [Test]
+    public void TestTryParseNullDeclaringTypeSignature()
+    {
+        string NullDeclaringTypeSignature = Sample.CreateNull<string>();
+
+        Assert.That(() => StringFormatHelper.TryParseDeclaringTypeSignature(NullDeclaringTypeSignature, out _),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("declaringTypeSignature"));
     }
 
     [TestCase("System.Int32")]

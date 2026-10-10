@@ -202,11 +202,13 @@ internal class ParameterTypeTest
 
     [Test]
     public void TestToFromTupleNoCount()
-        => Assert.That(() => StringFormatHelper.ToParameterType((0, 0, 0, string.Empty, string.Empty, [])), Throws.TypeOf<ArgumentException>());
+        => Assert.That(() => StringFormatHelper.ToParameterType((0, 0, 0, string.Empty, string.Empty, [])),
+                       Throws.ArgumentException.With.Property(nameof(ArgumentException.Message)).EqualTo("A type parameter index requires exactly one of the two numbers of type parameters to be greater than zero. (Parameter 'parts')"));
 
     [Test]
     public void TestToFromTupleBothCounts()
-        => Assert.That(() => StringFormatHelper.ToParameterType((0, 1, 1, string.Empty, string.Empty, [])), Throws.TypeOf<ArgumentException>());
+        => Assert.That(() => StringFormatHelper.ToParameterType((0, 1, 1, string.Empty, string.Empty, [])),
+                       Throws.ArgumentException.With.Property(nameof(ArgumentException.Message)).EqualTo("A type parameter index requires exactly one of the two numbers of type parameters to be greater than zero. (Parameter 'parts')"));
 
     [TestCase(1, 1, 0)]
     [TestCase(1, 0, 1)]
@@ -240,7 +242,7 @@ internal class ParameterTypeTest
     [Test]
     public void TestToFromTupleInvalidTypeArgument()
         => Assert.That(() => StringFormatHelper.ToParameterType((-1, 0, 1, GenericNamespace, "Dictionary", [DeclaringTypeParameter, MethodTypeParameter])),
-                       Throws.TypeOf<ArgumentException>());
+                       Throws.ArgumentException.With.Property(nameof(ArgumentException.Message)).EqualTo("'`0,``0' contains a parameter type that is invalid or nested too deeply. (Parameter 'parameters')"));
 
     [TestCase("System.String", "System", "String")]
     [TestCase("System.Text.StringBuilder", "System.Text", "StringBuilder")]

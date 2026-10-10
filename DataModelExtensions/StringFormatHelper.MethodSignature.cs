@@ -73,26 +73,32 @@ public static partial class StringFormatHelper
         ArgumentNullException.ThrowIfNull(methodSignature);
         ArgumentOutOfRangeException.ThrowIfNegative(declaringTypeGenericParameterCount);
 
-        if (TrySplitArguments(methodSignature, ParametersStart, ParametersEnd, out string MethodName, out List<string> ParameterList) &&
-            TryParseMethodName(MethodName, out string Identifier, out int MethodGenericParameterCount) &&
-            IsValidParameterTypeList(ParameterList, declaringTypeGenericParameterCount, MethodGenericParameterCount))
+        SplitArguments(methodSignature, ParametersStart, ParametersEnd, out string MethodName, out List<string> ParameterList);
+
+        if (!TryParseMethodName(MethodName, out string Identifier, out int MethodGenericParameterCount))
         {
-            parts = (Identifier, MethodGenericParameterCount, ParameterList);
-            return true;
+            parts = (string.Empty, 0, []);
+            return false;
         }
 
-        parts = (string.Empty, 0, []);
-        return false;
+        if (!IsValidParameterTypeList(ParameterList, declaringTypeGenericParameterCount, MethodGenericParameterCount))
+        {
+            parts = (string.Empty, 0, []);
+            return false;
+        }
+
+        parts = (Identifier, MethodGenericParameterCount, ParameterList);
+        return true;
     }
 
     private static bool TryParseMethodName(string methodName, out string identifier, out int methodGenericParameterCount)
     {
-        int BacktickIndex = methodName.IndexOf(DoubleBacktick, StringComparison.Ordinal);
+        bool IsGeneric = IsGenericMethodName(methodName, out int BacktickIndex);
 
-        identifier = BacktickIndex < 0 ? methodName : methodName[..BacktickIndex];
+        identifier = IsGeneric ? methodName[..BacktickIndex] : methodName;
         methodGenericParameterCount = 0;
 
-        bool IsCountValid = BacktickIndex < 0 || TryParseNumber(methodName[(BacktickIndex + DoubleBacktick.Length)..], minimum: 1, out methodGenericParameterCount);
+        bool IsCountValid = !IsGeneric || TryParseNumber(methodName[(BacktickIndex + DoubleBacktick.Length)..], minimum: 1, out methodGenericParameterCount);
         bool IsIdentifierValid = IsConstructorName(identifier) ? methodGenericParameterCount == 0 : IdentifierHelper.IsValidIdentifier(identifier);
 
         return IsCountValid && IsIdentifierValid;
@@ -100,4 +106,12 @@ public static partial class StringFormatHelper
 
     private static bool IsConstructorName(string identifier)
         => string.Equals(identifier, ConstructorName, StringComparison.Ordinal);
+
+    private static bool IsGenericMethodName(string methodName, out int backtickIndex)
+    {
+        backtickIndex = methodName.IndexOf(DoubleBacktick, StringComparison.Ordinal);
+
+        // Stryker disable once Equality : an index of zero leaves an empty identifier, which is rejected either way.
+        return backtickIndex >= 0;
+    }
 }

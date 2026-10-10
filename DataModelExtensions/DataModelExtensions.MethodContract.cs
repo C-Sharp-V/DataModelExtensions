@@ -66,8 +66,6 @@ public static partial class DataModelExtensions
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="declaringTypeGenericParameterCount"/> is negative.</exception>
         public bool IsValidForDeclaringType(int declaringTypeGenericParameterCount)
         {
-            ArgumentOutOfRangeException.ThrowIfNegative(declaringTypeGenericParameterCount);
-
             return methodContract.IsSignatureValidForDeclaringType(declaringTypeGenericParameterCount) &&
                    methodContract.IsInheritDocValid &&
                    methodContract.IsPreconditionsValid &&

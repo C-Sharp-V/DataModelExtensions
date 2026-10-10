@@ -101,6 +101,13 @@ internal class TypeNameTest
     }
 
     [Test]
+    public void TestTryParseNull()
+    {
+        string NullTypeName = Sample.CreateNull<string>();
+        Assert.That(() => StringFormatHelper.TryParseTypeName(NullTypeName, out _), Throws.TypeOf<ArgumentNullException>());
+    }
+
+    [Test]
     public void TestTryParseDigitOutsideZeroToNine()
     {
         const char ArabicIndicDigitOne = (char)0x0661;

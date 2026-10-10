@@ -53,12 +53,15 @@ internal class NamespaceContractExtensionTest
     [Test]
     public void TestIsTypesValidInvalidNamespace()
     {
-        NamespaceContract WithValidType = new(Sample.Invalid, [Sample.CreateTypeContract()]);
+        TypeContract Type = Sample.CreateTypeContract();
+        NamespaceContract WithValidType = new(Sample.Invalid, [Type]);
         NamespaceContract WithInvalidType = new(Sample.Invalid, [Sample.CreateTypeContract(Sample.Invalid)]);
+        NamespaceContract WithValidAndInvalidType = new(Sample.Invalid, [Type, Sample.CreateTypeContract(Sample.Invalid)]);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(WithValidType.IsTypesValid, Is.True);
         Assert.That(WithInvalidType.IsTypesValid, Is.False);
+        Assert.That(WithValidAndInvalidType.IsTypesValid, Is.False);
     }
 
     [Test]

@@ -42,10 +42,11 @@ public static partial class StringFormatHelper
     {
         ArgumentNullException.ThrowIfNull(typeName);
 
-        int BacktickIndex = typeName.IndexOf(Backtick, StringComparison.Ordinal);
-        string Identifier = BacktickIndex < 0 ? typeName : typeName[..BacktickIndex];
+        bool IsGeneric = IsGenericTypeName(typeName, out int BacktickIndex);
+
+        string Identifier = IsGeneric ? typeName[..BacktickIndex] : typeName;
         int GenericParameterCount = 0;
-        bool IsCountValid = BacktickIndex < 0 || TryParseNumber(typeName[(BacktickIndex + 1)..], minimum: 1, out GenericParameterCount);
+        bool IsCountValid = !IsGeneric || TryParseNumber(typeName[(BacktickIndex + 1)..], minimum: 1, out GenericParameterCount);
 
         if (IsCountValid && IdentifierHelper.IsValidIdentifier(Identifier))
         {
@@ -55,5 +56,13 @@ public static partial class StringFormatHelper
 
         parts = (string.Empty, 0);
         return false;
+    }
+
+    private static bool IsGenericTypeName(string typeName, out int backtickIndex)
+    {
+        backtickIndex = typeName.IndexOf(Backtick, StringComparison.Ordinal);
+
+        // Stryker disable once Equality : an index of zero leaves an empty identifier, which is rejected either way.
+        return backtickIndex >= 0;
     }
 }

@@ -92,9 +92,9 @@ internal class MethodSignatureTest
     {
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(() => StringFormatHelper.ToMethodSignature(identifier, methodGenericParameterCount: 0, [], declaringTypeGenericParameterCount: 0),
-                    Throws.TypeOf<ArgumentException>());
+                       Throws.ArgumentException.With.Property(nameof(ArgumentException.Message)).EqualTo($"'{identifier}' is not a valid identifier. (Parameter 'identifier')"));
         Assert.That(() => StringFormatHelper.ToMethodSignature((identifier, 0, []), declaringTypeGenericParameterCount: 0),
-                    Throws.TypeOf<ArgumentException>());
+                       Throws.ArgumentException.With.Property(nameof(ArgumentException.Message)).EqualTo($"'{identifier}' is not a valid identifier. (Parameter 'identifier')"));
     }
 
     [Test]
@@ -147,20 +147,24 @@ internal class MethodSignatureTest
     [Test]
     public void TestToGenericConstructor()
         => Assert.That(() => StringFormatHelper.ToMethodSignature(Constructor, methodGenericParameterCount: 1, [], declaringTypeGenericParameterCount: 0),
-                       Throws.TypeOf<ArgumentException>());
+                       Throws.ArgumentException.With.Property(nameof(ArgumentException.Message)).EqualTo("A constructor has no type parameters. (Parameter 'methodGenericParameterCount')"));
 
-    [TestCase("not valid", 1, 1)]
-    [TestCase("String", 1, 1)]
-    [TestCase("System.String{}", 1, 1)]
     [TestCase("`0", 1, 0)]
-    [TestCase("`1", 1, 1)]
     [TestCase("``0", 0, 1)]
-    [TestCase("``1", 1, 1)]
     [TestCase("System.Collections.Generic.List{`0}", 1, 0)]
     [TestCase("System.Collections.Generic.List{``0}", 0, 1)]
     public void TestToInvalidParameter(string parameter, int methodGenericParameterCount, int declaringTypeGenericParameterCount)
         => Assert.That(() => StringFormatHelper.ToMethodSignature("Parse", methodGenericParameterCount, [StringType, parameter], declaringTypeGenericParameterCount),
                        Throws.TypeOf<ArgumentException>());
+
+    [TestCase("not valid")]
+    [TestCase("String")]
+    [TestCase("System.String{}")]
+    [TestCase("`1")]
+    [TestCase("``1")]
+    public void TestToInvalidParameter(string parameter)
+        => Assert.That(() => StringFormatHelper.ToMethodSignature("Parse", methodGenericParameterCount: 1, [StringType, parameter], declaringTypeGenericParameterCount: 1),
+                       Throws.ArgumentException.With.Property(nameof(ArgumentException.Message)).EqualTo($"'System.String,{parameter}' contains an invalid parameter type. (Parameter 'parameters')"));
 
     [Test]
     public void TestTryParseNoParameter()
@@ -351,6 +355,15 @@ internal class MethodSignatureTest
         Assert.That(Parts.Identifier, Is.Empty);
         Assert.That(Parts.MethodGenericParameterCount, Is.Zero);
         Assert.That(Parts.Parameters, Is.Empty);
+    }
+
+    [Test]
+    public void TestTryParseNull()
+    {
+        string NullMethodSignature = Sample.CreateNull<string>();
+
+        Assert.That(() => StringFormatHelper.TryParseMethodSignature(NullMethodSignature, 0, out _),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("methodSignature"));
     }
 
     [TestCase("Parse(System.String)")]

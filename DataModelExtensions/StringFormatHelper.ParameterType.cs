@@ -165,16 +165,17 @@ public static partial class StringFormatHelper
             return true;
         }
 
-        if (!TrySplitArguments(parameterType, TypeArgumentsStart, TypeArgumentsEnd, out string Head, out List<string> TypeArgumentList) ||
-            !TrySplitNamespace(Head, out string NamespaceQualifiedName, out string Identifier) ||
-            !IdentifierHelper.IsValidIdentifier(Identifier) ||
-            !IsValidTypeArgumentList(TypeArgumentList, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth))
+        SplitArguments(parameterType, TypeArgumentsStart, TypeArgumentsEnd, out string Head, out List<string> TypeArgumentList);
+
+        if (TrySplitNamespace(Head, out string NamespaceQualifiedName, out string Identifier) &&
+            IdentifierHelper.IsValidIdentifier(Identifier) &&
+            IsValidTypeArgumentList(TypeArgumentList, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth))
         {
-            return false;
+            parts = (IgnoredValue, IgnoredValue, NamespaceQualifiedName, Identifier, TypeArgumentList);
+            return true;
         }
 
-        parts = (IgnoredValue, IgnoredValue, NamespaceQualifiedName, Identifier, TypeArgumentList);
-        return true;
+        return false;
     }
 
     // Type arguments add one level to the nesting depth of the parameter type that contains them, so they are validated with a limit one level lower.

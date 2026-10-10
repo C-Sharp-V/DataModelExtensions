@@ -49,12 +49,15 @@ internal class TypeContractExtensionTest
     [Test]
     public void TestIsMethodsValidInvalidSignature()
     {
-        TypeContract WithValidMethod = new(Sample.Invalid, [Sample.CreateMethodContract(Sample.DeclaringTypeParameterMethodSignature)]);
+        MethodContract Method = Sample.CreateMethodContract(Sample.DeclaringTypeParameterMethodSignature);
+        TypeContract WithValidMethod = new(Sample.Invalid, [Method]);
         TypeContract WithInvalidMethod = new(Sample.Invalid, [Sample.CreateMethodContract(Sample.Invalid)]);
+        TypeContract WithValidAndInvalidMethod = new(Sample.Invalid, [Method, Sample.CreateMethodContract(Sample.Invalid)]);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(WithValidMethod.IsMethodsValid, Is.True);
         Assert.That(WithInvalidMethod.IsMethodsValid, Is.False);
+        Assert.That(WithValidAndInvalidMethod.IsMethodsValid, Is.False);
     }
 
     [Test]

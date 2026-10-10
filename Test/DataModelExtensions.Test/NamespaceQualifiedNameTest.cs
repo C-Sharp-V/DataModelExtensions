@@ -35,7 +35,8 @@ internal class NamespaceQualifiedNameTest
 
     [Test]
     public void TestToEmptyCollection()
-        => Assert.That(() => StringFormatHelper.ToNamespaceQualifiedName([]), Throws.TypeOf<ArgumentException>());
+        => Assert.That(() => StringFormatHelper.ToNamespaceQualifiedName([]),
+                       Throws.ArgumentException.With.Property(nameof(ArgumentException.Message)).EqualTo("A namespace qualified name contains at least one identifier. (Parameter 'parts')"));
 
     [Test]
     public void TestToNullCollection()
@@ -114,6 +115,15 @@ internal class NamespaceQualifiedNameTest
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.False);
         Assert.That(Parts, Is.Empty);
+    }
+
+    [Test]
+    public void TestTryParseNull()
+    {
+        string NullNamespaceQualifiedName = Sample.CreateNull<string>();
+
+        Assert.That(() => StringFormatHelper.TryParseNamespaceQualifiedName(NullNamespaceQualifiedName, out _),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("namespaceQualifiedName"));
     }
 
     [TestCase("System")]

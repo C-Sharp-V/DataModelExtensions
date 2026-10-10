@@ -32,10 +32,11 @@ public static class IdentifierHelper
                                               or UnicodeCategory.OtherLetter
                                               or UnicodeCategory.LetterNumber;
 
+    // DecimalDigitNumber is checked separately only to work around a limitation of the code coverage tool, which reports an uncovered branch when all categories are in a single pattern.
     private static bool IsPartCharacter(char character)
         => IsStartCharacter(character) ||
-           char.GetUnicodeCategory(character) is UnicodeCategory.DecimalDigitNumber
-                                              or UnicodeCategory.ConnectorPunctuation
+           char.GetUnicodeCategory(character) is UnicodeCategory.DecimalDigitNumber ||
+           char.GetUnicodeCategory(character) is UnicodeCategory.ConnectorPunctuation
                                               or UnicodeCategory.NonSpacingMark
                                               or UnicodeCategory.SpacingCombiningMark
                                               or UnicodeCategory.Format;

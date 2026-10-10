@@ -35,6 +35,7 @@ public static partial class StringFormatHelper
     {
         int SeparatorIndex = text.LastIndexOf(Separator);
 
+        // Stryker disable once Equality : an index of zero leaves an empty identifier, which is rejected either way.
         if (SeparatorIndex >= 0 && TryParseNamespaceQualifiedName(text[..SeparatorIndex], out _))
         {
             namespaceQualifiedName = text[..SeparatorIndex];
@@ -43,31 +44,30 @@ public static partial class StringFormatHelper
         }
 
         namespaceQualifiedName = string.Empty;
-        name = string.Empty;
+        name = text;
         return false;
     }
 
-    private static bool TrySplitArguments(string text, char start, char end, out string head, out List<string> argumentList)
+    private static void SplitArguments(string text, char start, char end, out string head, out List<string> argumentList)
     {
         int StartIndex = text.IndexOf(start, StringComparison.Ordinal);
 
+        // Stryker disable once Equality : an index of zero leaves an empty list, which is rejected either way.
         if (StartIndex < 0)
         {
             head = text;
             argumentList = [];
-            return true;
         }
-
-        if (text[^1] != end)
+        else if (text[^1] == end)
         {
-            head = string.Empty;
-            argumentList = [];
-            return false;
+            head = text[..StartIndex];
+            argumentList = SplitList(text[(StartIndex + 1)..^1]);
         }
-
-        head = text[..StartIndex];
-        argumentList = SplitList(text[(StartIndex + 1)..^1]);
-        return true;
+        else
+        {
+            head = text;
+            argumentList = [];
+        }
     }
 
     // Separators inside type arguments belong to a nested list. Items are not validated here: each one is parsed as a parameter type by the caller, and this rejects any item with unbalanced brackets.

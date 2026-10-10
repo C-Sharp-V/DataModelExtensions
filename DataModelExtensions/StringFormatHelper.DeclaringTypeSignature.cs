@@ -19,8 +19,6 @@ public static partial class StringFormatHelper
     public static string ToDeclaringTypeSignature(string namespaceQualifiedName, string identifier, int genericParameterCount)
     {
         ThrowIfInvalidNamespace(namespaceQualifiedName);
-        ThrowIfInvalidIdentifier(identifier);
-        ArgumentOutOfRangeException.ThrowIfNegative(genericParameterCount);
 
         return $"{namespaceQualifiedName}{Separator}{ToTypeName(identifier, genericParameterCount)}";
     }
@@ -47,14 +45,19 @@ public static partial class StringFormatHelper
     {
         ArgumentNullException.ThrowIfNull(declaringTypeSignature);
 
-        if (TrySplitNamespace(declaringTypeSignature, out string NamespaceQualifiedName, out string TypeName) &&
-            TryParseTypeName(TypeName, out (string Identifier, int GenericParameterCount) TypeNameParts))
+        if (!TrySplitNamespace(declaringTypeSignature, out string NamespaceQualifiedName, out string TypeName))
         {
-            parts = (NamespaceQualifiedName, TypeNameParts.Identifier, TypeNameParts.GenericParameterCount);
-            return true;
+            parts = (NamespaceQualifiedName, string.Empty, 0);
+            return false;
         }
 
-        parts = (string.Empty, string.Empty, 0);
-        return false;
+        if (!TryParseTypeName(TypeName, out (string Identifier, int GenericParameterCount) TypeNameParts))
+        {
+            parts = (string.Empty, string.Empty, 0);
+            return false;
+        }
+
+        parts = (NamespaceQualifiedName, TypeNameParts.Identifier, TypeNameParts.GenericParameterCount);
+        return true;
     }
 }
