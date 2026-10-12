@@ -1,0 +1,196 @@
+namespace CSharpV.Models.Test;
+
+using System;
+using NUnit.Framework;
+
+[TestFixture]
+internal class FullMethodSignatureTest
+{
+    [TestCase("System", "Int32", "Parse(System.String)", ExpectedResult = "System.Int32.Parse(System.String)")]
+    [TestCase("System", "Object", "GetHashCode", ExpectedResult = "System.Object.GetHashCode")]
+    [TestCase("System", "Object", "#ctor", ExpectedResult = "System.Object.#ctor")]
+    [TestCase("System", "String", "#ctor(System.Char,System.Int32)", ExpectedResult = "System.String.#ctor(System.Char,System.Int32)")]
+    [TestCase("System", "Activator", "CreateInstance``1", ExpectedResult = "System.Activator.CreateInstance``1")]
+    [TestCase("System.Collections.Generic", "List`1", "Add(`0)", ExpectedResult = "System.Collections.Generic.List`1.Add(`0)")]
+    [TestCase("System.Collections.Generic", "Dictionary`2", "Add(`0,`1)", ExpectedResult = "System.Collections.Generic.Dictionary`2.Add(`0,`1)")]
+    [TestCase("System.Collections.Generic", "List`1", "ConvertAll``1(System.Converter{`0,``0})", ExpectedResult = "System.Collections.Generic.List`1.ConvertAll``1(System.Converter{`0,``0})")]
+    public string TestTo(string @namespace, string typeName, string signature)
+        => StringFormatHelper.ToFullMethodSignature(new FullMethodName(@namespace, typeName, signature));
+
+    [TestCase("not valid", "Int32", "Parse(System.String)")]
+    [TestCase("System.", "Int32", "Parse(System.String)")]
+    [TestCase("System", "not valid", "Parse(System.String)")]
+    [TestCase("System", "System.Int32", "Parse(System.String)")]
+    [TestCase("System", "List`0", "Parse(System.String)")]
+    [TestCase("System", "Int32", "not valid")]
+    [TestCase("System", "Int32", "Parse()")]
+    [TestCase("System", "Int32", "Int32.Parse(System.String)")]
+    [TestCase("System", "Int32", "Add(`0)")]
+    [TestCase("System.Collections.Generic", "List`1", "Add(`1)")]
+    [TestCase("System.Collections.Generic", "List`1", "Convert``1(``1)")]
+    public void TestToInvalid(string @namespace, string typeName, string signature)
+    {
+        FullMethodName Instance = new(@namespace, typeName, signature);
+
+        Assert.That(() => StringFormatHelper.ToFullMethodSignature(Instance),
+                    Throws.ArgumentException.With.Message.EqualTo("The full name of the method is not valid. (Parameter 'fullMethodName')"));
+    }
+
+    [Test]
+    public void TestToEmptyMembers()
+    {
+        FullMethodName EmptyNamespace = new(string.Empty, Sample.TypeName, Sample.MethodSignature);
+        FullMethodName EmptyTypeName = new(Sample.Namespace, string.Empty, Sample.MethodSignature);
+        FullMethodName EmptySignature = new(Sample.Namespace, Sample.TypeName, string.Empty);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(() => StringFormatHelper.ToFullMethodSignature(EmptyNamespace), Throws.ArgumentException);
+        Assert.That(() => StringFormatHelper.ToFullMethodSignature(EmptyTypeName), Throws.ArgumentException);
+        Assert.That(() => StringFormatHelper.ToFullMethodSignature(EmptySignature), Throws.ArgumentException);
+    }
+
+    [Test]
+    public void TestToNull()
+    {
+        FullMethodName NullFullMethodName = Sample.CreateNull<FullMethodName>();
+
+        Assert.That(() => StringFormatHelper.ToFullMethodSignature(NullFullMethodName),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("fullMethodName"));
+    }
+
+    [TestCase("System.Int32.Parse(System.String)", "System", "Int32", "Parse(System.String)")]
+    [TestCase("System.Object.GetHashCode", "System", "Object", "GetHashCode")]
+    [TestCase("System.Object.#ctor", "System", "Object", "#ctor")]
+    [TestCase("System.String.#ctor(System.Char,System.Int32)", "System", "String", "#ctor(System.Char,System.Int32)")]
+    [TestCase("System.Activator.CreateInstance``1", "System", "Activator", "CreateInstance``1")]
+    [TestCase("System.Text.StringBuilder.Append(System.String)", "System.Text", "StringBuilder", "Append(System.String)")]
+    [TestCase("System.Collections.Generic.List`1.Add(`0)", "System.Collections.Generic", "List`1", "Add(`0)")]
+    [TestCase("System.Collections.Generic.Dictionary`2.Add(`0,`1)", "System.Collections.Generic", "Dictionary`2", "Add(`0,`1)")]
+    [TestCase("System.Collections.Generic.List`1.ConvertAll``1(System.Converter{`0,``0})", "System.Collections.Generic", "List`1", "ConvertAll``1(System.Converter{`0,``0})")]
+    [TestCase("A.B.C", "A", "B", "C")]
+    public void TestTryParse(string fullMethodSignature, string @namespace, string typeName, string signature)
+    {
+        bool IsValid = StringFormatHelper.TryParseFullMethodSignature(fullMethodSignature, out FullMethodName Result);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsValid, Is.True);
+        Assert.That(Result.Namespace, Is.EqualTo(@namespace));
+        Assert.That(Result.TypeName, Is.EqualTo(typeName));
+        Assert.That(Result.Signature, Is.EqualTo(signature));
+    }
+
+    [Test]
+    public void TestTryParseSpecificationExample()
+    {
+        const string Namespace = "System.Collections.Generic";
+        const string TypeName = "List`1";
+        const string Signature = "Add(`0)";
+        const string FullMethodSignature = $"{Namespace}.{TypeName}.{Signature}";
+
+        bool IsValid = StringFormatHelper.TryParseFullMethodSignature(FullMethodSignature, out FullMethodName Result);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsValid, Is.True);
+        Assert.That(Result.Namespace, Is.EqualTo(Namespace));
+        Assert.That(Result.TypeName, Is.EqualTo(TypeName));
+        Assert.That(Result.Signature, Is.EqualTo(Signature));
+    }
+
+    [TestCase("System.Collections.Generic.List`1.Add(`0)", ExpectedResult = true)]
+    [TestCase("System.Collections.Generic.List`1.Add(`1)", ExpectedResult = false)]
+    [TestCase("System.Collections.Generic.Dictionary`2.Add(`1)", ExpectedResult = true)]
+    [TestCase("System.Collections.Generic.Dictionary`2.Add(`2)", ExpectedResult = false)]
+    [TestCase("System.Int32.Add(`0)", ExpectedResult = false)]
+    public bool TestTryParseUsesTypeNameCount(string fullMethodSignature)
+        => StringFormatHelper.TryParseFullMethodSignature(fullMethodSignature, out _);
+
+    [TestCase("Parse")]
+    [TestCase("Parse(System.String)")]
+    [TestCase("(System.Int32.Parse)")]
+    [TestCase("Int32.Parse")]
+    [TestCase("Int32.Parse(System.String)")]
+    [TestCase(".Int32.Parse(System.String)")]
+    [TestCase("System..Parse(System.String)")]
+    [TestCase("System.Int32.")]
+    [TestCase("System.Int32.(System.String)")]
+    [TestCase("System.Int32..Parse(System.String)")]
+    [TestCase("not valid.Int32.Parse(System.String)")]
+    [TestCase("System.not valid.Parse(System.String)")]
+    [TestCase("System.Int32.not valid")]
+    [TestCase(" System.Int32.Parse(System.String)")]
+    [TestCase("System.Int32.Parse(System.String) ")]
+    [TestCase("System.Int32`0.Parse(System.String)")]
+    [TestCase("System.List`1.Int32.Parse(System.String)")]
+    [TestCase("System.Int32.Parse()")]
+    [TestCase("System.Int32.Parse(System.String")]
+    [TestCase("System.Int32.Parse(String)")]
+    [TestCase("System.Int32.Parse``1(``1)")]
+    [TestCase("System.Int32.#ctor``1")]
+    [TestCase("System.Int32.#cctor")]
+    public void TestTryParseInvalid(string fullMethodSignature)
+    {
+        bool IsValid = StringFormatHelper.TryParseFullMethodSignature(fullMethodSignature, out FullMethodName Result);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsValid, Is.False);
+        Assert.That(Result.Namespace, Is.Empty);
+        Assert.That(Result.TypeName, Is.Empty);
+        Assert.That(Result.Signature, Is.Empty);
+    }
+
+    [Test]
+    public void TestTryParseEmpty()
+    {
+        bool IsValid = StringFormatHelper.TryParseFullMethodSignature(string.Empty, out FullMethodName Result);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsValid, Is.False);
+        Assert.That(Result.Namespace, Is.Empty);
+        Assert.That(Result.TypeName, Is.Empty);
+        Assert.That(Result.Signature, Is.Empty);
+    }
+
+    [Test]
+    public void TestTryParseNull()
+    {
+        string NullFullMethodSignature = Sample.CreateNull<string>();
+
+        Assert.That(() => StringFormatHelper.TryParseFullMethodSignature(NullFullMethodSignature, out _),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("fullMethodSignature"));
+    }
+
+    [TestCase("System.Int32.Parse(System.String)")]
+    [TestCase("System.Object.GetHashCode")]
+    [TestCase("System.Object.#ctor")]
+    [TestCase("System.Activator.CreateInstance``1")]
+    [TestCase("System.Collections.Generic.List`1.Add(`0)")]
+    [TestCase("System.Collections.Generic.List`1.ConvertAll``1(System.Converter{`0,``0})")]
+    public void TestParseThenBuild(string fullMethodSignature)
+    {
+        bool IsValid = StringFormatHelper.TryParseFullMethodSignature(fullMethodSignature, out FullMethodName Parsed);
+        Assert.That(IsValid, Is.True);
+
+        string Result = StringFormatHelper.ToFullMethodSignature(Parsed);
+
+        Assert.That(Result, Is.EqualTo(fullMethodSignature));
+    }
+
+    [TestCase("System", "Int32", "Parse(System.String)")]
+    [TestCase("System", "Object", "#ctor")]
+    [TestCase("System", "Activator", "CreateInstance``1")]
+    [TestCase("System.Collections.Generic", "List`1", "Add(`0)")]
+    [TestCase("System.Collections.Generic", "List`1", "ConvertAll``1(System.Converter{`0,``0})")]
+    public void TestBuildThenParse(string @namespace, string typeName, string signature)
+    {
+        FullMethodName Instance = new(@namespace, typeName, signature);
+        string FullMethodSignature = StringFormatHelper.ToFullMethodSignature(Instance);
+
+        bool IsValid = StringFormatHelper.TryParseFullMethodSignature(FullMethodSignature, out FullMethodName Result);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsValid, Is.True);
+        Assert.That(Result.Namespace, Is.EqualTo(@namespace));
+        Assert.That(Result.TypeName, Is.EqualTo(typeName));
+        Assert.That(Result.Signature, Is.EqualTo(signature));
+    }
+}

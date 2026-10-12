@@ -4,7 +4,7 @@ using System;
 using System.Collections.Generic;
 
 /// <summary>
-/// Provides methods to validate the format of the strings used in the data model, and to build these strings from parts.
+/// Provides methods to validate the format of the strings used in the data model, and to build these strings from parts or from objects of the data model.
 /// </summary>
 public static partial class StringFormatHelper
 {

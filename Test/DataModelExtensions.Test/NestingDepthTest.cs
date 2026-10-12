@@ -22,6 +22,9 @@ internal class NestingDepthTest
     private const string WideDepth3Last = $"System.Tuple{{{Depth0},{Depth2}}}";
     private const string SignatureAtLimit = $"Parse({Depth2})";
     private const string SignatureOverLimit = $"Parse({Depth3})";
+    private const string FullSignaturePrefix = $"{Sample.Namespace}.{Sample.TypeName}.";
+    private const string FullSignatureAtLimit = $"{FullSignaturePrefix}{SignatureAtLimit}";
+    private const string FullSignatureOverLimit = $"{FullSignaturePrefix}{SignatureOverLimit}";
 
     private int SavedMaxNestingDepth;
 
@@ -193,5 +196,41 @@ internal class NestingDepthTest
         Assert.That(Instance.IsSignatureValid, Is.False);
         Assert.That(Instance.IsSignatureValidForDeclaringType(declaringTypeGenericParameterCount: 0), Is.False);
         Assert.That(Instance.IsValid, Is.False);
+    }
+
+    [TestCase(FullSignatureAtLimit, ExpectedResult = true)]
+    [TestCase($"{FullSignaturePrefix}Parse({Depth2},{Depth2})", ExpectedResult = true)]
+    [TestCase(FullSignatureOverLimit, ExpectedResult = false)]
+    [TestCase($"{FullSignaturePrefix}Parse({Depth0},{Depth3})", ExpectedResult = false)]
+    [TestCase($"{FullSignaturePrefix}Parse({Depth3},{Depth0})", ExpectedResult = false)]
+    public bool TestTryParseFullMethodSignature(string fullMethodSignature)
+        => StringFormatHelper.TryParseFullMethodSignature(fullMethodSignature, out _);
+
+    [Test]
+    public void TestTryParseFullMethodSignatureOverLimitResult()
+    {
+        bool IsValid = StringFormatHelper.TryParseFullMethodSignature(FullSignatureOverLimit, out FullMethodName Result);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsValid, Is.False);
+        Assert.That(Result.Namespace, Is.Empty);
+        Assert.That(Result.TypeName, Is.Empty);
+        Assert.That(Result.Signature, Is.Empty);
+    }
+
+    [Test]
+    public void TestToFullMethodSignatureAtLimit()
+    {
+        string Result = StringFormatHelper.ToFullMethodSignature(Sample.CreateFullMethodName(SignatureAtLimit));
+
+        Assert.That(Result, Is.EqualTo(FullSignatureAtLimit));
+    }
+
+    [Test]
+    public void TestToFullMethodSignatureOverLimit()
+    {
+        FullMethodName Instance = Sample.CreateFullMethodName(SignatureOverLimit);
+
+        Assert.That(() => StringFormatHelper.ToFullMethodSignature(Instance), Throws.ArgumentException);
     }
 }

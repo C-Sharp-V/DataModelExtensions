@@ -22,7 +22,7 @@ Extension properties that start with `Is` and end with `Valid` return a boolean 
 
 When an instance cannot be fully validated in isolation, its properties perform the checks that are possible, and the extension also provides methods that take the missing information as arguments.
 
-The assembly also contains methods to validate the format of various strings, or to build these strings from parts. These methods are grouped in the `StringFormatHelper` static class, in the `CSharpV.Models` namespace.
+The assembly also contains methods to validate the format of various strings, or to build these strings from parts or from objects of the data model. These methods are grouped in the `StringFormatHelper` static class, in the `CSharpV.Models` namespace.
 
 Another helper class in the `CSharpV.Models` namespace, `IdentifierHelper`, is dedicated to validating identifiers.
 
@@ -44,7 +44,7 @@ To implement these extensions, refer to the data model specification document, w
 
 ### Versioning
 
-This is the specification of version 1.0.0 of the data model extensions. Future versions must keep the major and minor parts of the version number identical to those of the data model they apply to. The third part is incremented for bug fixes in the extensions.
+This is the specification of version 1.0.1 of the data model extensions. Future versions must keep the major and minor parts of the version number identical to those of the data model they apply to. The third part is incremented for any change to the extensions that does not follow a change of the data model.
 
 When the version of the data model specification changes, and this specification is updated, the third part of the version number is reset to zero.
 
@@ -253,6 +253,41 @@ Conversely, if `TryParseParameterType` returns `true` for a string and given val
 + If `DeclaringTypeParameterIndex` is greater than or equal to zero, the tuple can start with its value, followed by the value of `declaringTypeGenericParameterCount`, followed by `0` and empty values for `NamespaceQualifiedName`, `Identifier` and `Parameters`.
 + If `MethodTypeParameterIndex` is greater than or equal to zero, the tuple can start with its value, followed by `0`, then the value of `methodGenericParameterCount`, and finally by empty values for `NamespaceQualifiedName`, `Identifier` and `Parameters`.
 
+### Full Method Signature
+
+Methods in this section are not used by the extensions, but are useful to create or parse a full method signature.
+
+Given a `FullMethodName` object, the full method signature is a string, made from `Namespace`, followed by a dot, followed by `TypeName`, followed by a dot, followed by `Signature`.
+
+`string ToFullMethodSignature(FullMethodName fullMethodName)` returns a full method signature from a `FullMethodName` object.
+
+`fullMethodName.IsValid` must return `true`, otherwise the method throws `ArgumentException`.
+
+`bool TryParseFullMethodSignature(string fullMethodSignature, out FullMethodName fullMethodName)` gets a `FullMethodName` object from a full method signature.
+
+This method locates the last dot in `fullMethodSignature` before the first left parenthesis (if any, otherwise the last dot). If no such dot is found, the method returns `false`, otherwise it splits the string around that dot:
++ The left part is called the full type name.
++ The right part is called the method signature.
+
+The method locates again the last dot in the full type name. If no dot is found, the method returns `false`, otherwise it splits the string around that dot:
++ The left part is called the namespace name. This string is checked with `TryParseNamespaceQualifiedName`. The method returns `false` if the check fails.
++ The right part is called the type name. This string is checked with `TryParseTypeName`. The method returns `false` if the check fails, otherwise the value in `GenericParameterCount` is reused below.
+
+Then the method signature is checked with `TryParseMethodSignature` with the `declaringTypeGenericParameterCount` parameter set to the value of `GenericParameterCount` that was returned from `TryParseTypeName`. The method returns `false` if the check fails, otherwise it returns `true`.
+
+When the method returns `true` the `FullMethodName` object is initialized as follows:
++ `Namespace` is set to the namespace name.
++ `TypeName` is set to the type name.
++ `Signature` is set to the method signature.
+
+When the method returns `false` the `fullMethodName` parameter is initialized with all members set to the empty string.
+
+Example: in ``System.Collections.Generic.List`1.Add(`0)`` the namespace name is `System.Collections.Generic`, the type name is ``List`1`` and the method signature is ``Add(`0)``. The value of `GenericParameterCount` returned by `TryParseTypeName` is 1.
+
+Methods `ToFullMethodSignature` and `TryParseFullMethodSignature` are inverses of each other:
++ For a `FullMethodName` object whose `IsValid` is `true`, `TryParseFullMethodSignature` called on the result of `ToFullMethodSignature` returns `true` and an object with the same `Namespace`, `TypeName` and `Signature` values.
++ For a string for which `TryParseFullMethodSignature` returns `true`, `ToFullMethodSignature` called on the resulting object returns the original string.
+
 ### Nesting Depth Limit
 
 Parameter types can be nested: a type argument is itself a parameter type, and can have its own type arguments. Since a string can come from input that the caller does not control, such as a file provided by a user, the nesting depth accepted by the string format helper must be limited. This bounds the recursion depth needed to validate a string, whatever its content, and so prevents a stack overflow.
@@ -267,9 +302,10 @@ For example, `System.String` and `` `0 `` have a nesting depth of zero, `System.
 
 A parameter type whose nesting depth is greater than `MaxNestingDepth` is not valid (a nesting depth equal to `MaxNestingDepth` is accepted), even though it follows the format described in the data model specification. As a consequence:
 + `TryParseParameterType` returns `false` for such a parameter type.
-+ `TryParseMethodSignature` returns `false` for a method signature that contains such a parameter type. The parentheses of a method signature do not count as a nesting level: the limit applies to each parameter type separately.
++ `TryParseMethodSignature` and `TryParseFullMethodSignature` return `false` for a string that contains such a parameter type. The parentheses of a method signature do not count as a nesting level: the limit applies to each parameter type separately.
 + `ToParameterType` and `ToMethodSignature` throw `ArgumentException` if one of the elements of `parameters` is such a parameter type, as for any other invalid element.
 + `ToParameterType` throws `ArgumentException` if the parameter type it would return is such a parameter type. This happens when one of the elements of `parameters` has a nesting depth equal to `MaxNestingDepth`: the element is valid, but the result has one more level.
++ `ToFullMethodSignature` throws `ArgumentException` if the `Signature` member of `fullMethodName` contains such a parameter type, since `IsValid` returns `false`.
 + All extension properties and methods that validate a method signature consider it invalid.
 
 Methods that build a string and methods that parse it remain inverses of each other, since they apply the same limit.
