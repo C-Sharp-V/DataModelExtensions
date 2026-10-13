@@ -36,9 +36,7 @@ Strings are validated according to the data model specification in the *String F
 
 Members that are a reference to another class of the data model are validated using the corresponding `IsValid` extension property, unless specified otherwise.
 
-Collections are valid if all items are valid, otherwise they are not. Unless specified otherwise, an empty collection is valid in itself. For instance, for a `MethodContract` instance with no precondition `IsPreconditionsValid` returns `true`, but this does not imply that `IsValid` returns `true` for the instance.
-
-Collections may contain duplicates. The detection of duplicates is resource-intensive and a no-duplicate rule is better enforced by the producer of the data. It is therefore outside the scope of this document.
+Collections are valid if all items are valid, and for those that disallow duplicates, if there are no duplicates, otherwise they are not. Unless specified otherwise, an empty collection is valid in itself. For instance, for a `MethodContract` instance with no precondition `IsPreconditionsValid` returns `true`, but this does not imply that `IsValid` returns `true` for the instance.
 
 To implement these extensions, refer to the data model specification document, which defines what is valid and what is not.
 
@@ -120,6 +118,8 @@ Note: since there is no requirement on the content of the `NoThrow` member, ther
 
 Note: it is not an error for `Exceptions` to declare exceptions that are also listed in `Preconditions`. Sometimes an argument that is a candidate for a precondition cannot be verified as such, in which case `Exceptions` contains `ArgumentException`.
 
+Note about duplicates: they are allowed in the `Preconditions`, `Postconditions` and `Exceptions` members.
+
 ### `TypeContract` Extension
 
 | Property Name | Type | Comment |
@@ -134,6 +134,8 @@ Note: `IsSignatureValid` can be used to check an instance of `TypeContract` in i
 + `bool IsSignatureValidForNamespace(string namespaceQualifiedName)` calls `TryParseDeclaringTypeSignature`. It returns `false` if the call returns `false`, or if the provided namespace qualified name and the one parsed do not match, using ordinal string comparison. Otherwise it returns `true`. The method does not check if the `namespaceQualifiedName` parameter is a valid name.
 + `bool IsValidForNamespace(string namespaceQualifiedName)` performs the same checks as the `IsValid` property except for using `IsSignatureValidForNamespace` to validate the `Signature` member.
 
+Note about duplicates: the `Methods` collection must not contain two valid items with the same value (using ordinal string comparison) in the `Signature` member, otherwise the collection is invalid and `IsMethodsValid` returns `false`.
+
 ### `NamespaceContract` Extension
 
 | Property Name | Type | Comment |
@@ -144,14 +146,18 @@ Note: `IsSignatureValid` can be used to check an instance of `TypeContract` in i
 
 Note: `IsTypesValid` is a special case. It calls `TryParseNamespaceQualifiedName` on the `Namespace` member to check that it is valid. If `Namespace` is valid, each item in `Types` is validated using the `TypeContract.IsValidForNamespace` method with this name. Otherwise, each item is validated without this information, using the `TypeContract.IsValid` property. `NamespaceContract.IsValid` returns `false` if `Namespace` is invalid, and therefore always validates items using `TypeContract.IsValidForNamespace`.
 
+Note about duplicates: the `Types` collection must not contain two valid items with the same value (using ordinal string comparison) in the `Signature` member, otherwise the collection is invalid and `IsTypesValid` returns `false`.
+
 ### `AssemblyContract` Extension
 
 | Property Name | Type | Comment |
 | ------------- | ---- | ------- |
-| `IsNamespacesValid` | `Boolean` | Validates member `Namespaces` of the `AssemblyContract` class. The empty list is valid. |
+| `IsNamespacesValid` | `Boolean` | Validates member `Namespaces` of the `AssemblyContract` class (see note below). The empty list is valid. |
 | `IsValid` | `Boolean` | Validates the entire instance of the `AssemblyContract` class. |
 
 Note: since there is no requirement on the content of the `Hash`, `Name` and `Version` members, there are no associated validation properties.
+
+Note about duplicates: the `Namespaces` collection must not contain two valid items with the same value (using ordinal string comparison) in the `Namespace` member, otherwise the collection is invalid and `IsNamespacesValid` returns `false`.
 
 ## String Format Helper
 

@@ -61,6 +61,57 @@ internal class TypeContractExtensionTest
     }
 
     [Test]
+    public void TestIsMethodsValidDuplicates()
+    {
+        const string OtherCaseMethodSignature = "parse(System.String)";
+
+        MethodContract Method = Sample.CreateMethodContract();
+        MethodContract DifferentContent = Sample.CreateMethodContract() with { Postconditions = [] };
+        TypeContract Identical = Sample.CreateTypeContract() with { Methods = [Method, Method] };
+        TypeContract SameSignatureOnly = Sample.CreateTypeContract() with { Methods = [Method, DifferentContent] };
+        TypeContract NotAdjacent = Sample.CreateTypeContract() with { Methods = [Method, Sample.CreateMethodContract("Clone"), DifferentContent] };
+        TypeContract OtherCase = Sample.CreateTypeContract() with { Methods = [Method, Sample.CreateMethodContract(OtherCaseMethodSignature)] };
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(DifferentContent, Is.Not.EqualTo(Method));
+        Assert.That(Identical.IsMethodsValid, Is.False);
+        Assert.That(SameSignatureOnly.IsMethodsValid, Is.False);
+        Assert.That(NotAdjacent.IsMethodsValid, Is.False);
+        Assert.That(OtherCase.IsMethodsValid, Is.True);
+    }
+
+    [Test]
+    public void TestIsMethodsValidDuplicatesUsesSignatureCount()
+    {
+        MethodContract Method = Sample.CreateMethodContract(Sample.DeclaringTypeParameterMethodSignature);
+        TypeContract Generic = new(Sample.GenericTypeSignature, [Method, Method]);
+
+        Assert.That(Generic.IsMethodsValid, Is.False);
+    }
+
+    [Test]
+    public void TestIsMethodsValidDuplicatesInvalidSignature()
+    {
+        MethodContract Method = Sample.CreateMethodContract(Sample.DeclaringTypeParameterMethodSignature);
+        TypeContract Duplicates = new(Sample.Invalid, [Method, Method]);
+
+        Assert.That(Duplicates.IsMethodsValid, Is.False);
+    }
+
+    [Test]
+    public void TestIsValidDuplicateMethods()
+    {
+        MethodContract Method = Sample.CreateMethodContract();
+        TypeContract Duplicates = Sample.CreateTypeContract() with { Methods = [Method, Method] };
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Duplicates.IsSignatureValid, Is.True);
+        Assert.That(Duplicates.IsValid, Is.False);
+        Assert.That(Duplicates.IsSignatureValidForNamespace(Sample.Namespace), Is.True);
+        Assert.That(Duplicates.IsValidForNamespace(Sample.Namespace), Is.False);
+    }
+
+    [Test]
     public void TestIsValid()
     {
         TypeContract NotGeneric = Sample.CreateTypeContract();

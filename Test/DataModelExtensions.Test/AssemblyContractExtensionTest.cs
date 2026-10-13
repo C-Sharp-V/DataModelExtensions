@@ -23,6 +23,37 @@ internal class AssemblyContractExtensionTest
     }
 
     [Test]
+    public void TestIsNamespacesValidDuplicates()
+    {
+        const string OtherCaseNamespace = "system";
+
+        NamespaceContract First = Sample.CreateNamespaceContract();
+        NamespaceContract DifferentContent = Sample.CreateNamespaceContract() with { Types = [] };
+        NamespaceContract Other = new(Sample.GenericNamespace, [Sample.CreateGenericTypeContract()]);
+        NamespaceContract OtherCase = new(OtherCaseNamespace, []);
+        AssemblyContract Identical = Sample.CreateAssemblyContract() with { Namespaces = [First, First] };
+        AssemblyContract SameNamespaceOnly = Sample.CreateAssemblyContract() with { Namespaces = [First, DifferentContent] };
+        AssemblyContract NotAdjacent = Sample.CreateAssemblyContract() with { Namespaces = [First, Other, DifferentContent] };
+        AssemblyContract DifferentCase = Sample.CreateAssemblyContract() with { Namespaces = [First, OtherCase] };
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(DifferentContent, Is.Not.EqualTo(First));
+        Assert.That(Identical.IsNamespacesValid, Is.False);
+        Assert.That(SameNamespaceOnly.IsNamespacesValid, Is.False);
+        Assert.That(NotAdjacent.IsNamespacesValid, Is.False);
+        Assert.That(DifferentCase.IsNamespacesValid, Is.True);
+    }
+
+    [Test]
+    public void TestIsValidDuplicateNamespaces()
+    {
+        NamespaceContract First = Sample.CreateNamespaceContract();
+        AssemblyContract Duplicates = Sample.CreateAssemblyContract() with { Namespaces = [First, First] };
+
+        Assert.That(Duplicates.IsValid, Is.False);
+    }
+
+    [Test]
     public void TestIsValid()
     {
         AssemblyContract WithNamespaces = Sample.CreateAssemblyContract();

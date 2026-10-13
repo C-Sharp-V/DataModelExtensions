@@ -65,6 +65,46 @@ internal class NamespaceContractExtensionTest
     }
 
     [Test]
+    public void TestIsTypesValidDuplicates()
+    {
+        const string OtherCaseTypeSignature = "System.int32";
+
+        TypeContract Type = Sample.CreateTypeContract();
+        TypeContract DifferentContent = Sample.CreateTypeContract() with { Methods = [] };
+        NamespaceContract Identical = Sample.CreateNamespaceContract() with { Types = [Type, Type] };
+        NamespaceContract SameSignatureOnly = Sample.CreateNamespaceContract() with { Types = [Type, DifferentContent] };
+        NamespaceContract NotAdjacent = Sample.CreateNamespaceContract() with { Types = [Type, Sample.CreateTypeContract("System.String"), DifferentContent] };
+        NamespaceContract OtherCase = Sample.CreateNamespaceContract() with { Types = [Type, Sample.CreateTypeContract(OtherCaseTypeSignature)] };
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(DifferentContent, Is.Not.EqualTo(Type));
+        Assert.That(Identical.IsTypesValid, Is.False);
+        Assert.That(SameSignatureOnly.IsTypesValid, Is.False);
+        Assert.That(NotAdjacent.IsTypesValid, Is.False);
+        Assert.That(OtherCase.IsTypesValid, Is.True);
+    }
+
+    [Test]
+    public void TestIsTypesValidDuplicatesInvalidNamespace()
+    {
+        TypeContract Type = Sample.CreateTypeContract();
+        NamespaceContract Duplicates = new(Sample.Invalid, [Type, Type]);
+
+        Assert.That(Duplicates.IsTypesValid, Is.False);
+    }
+
+    [Test]
+    public void TestIsValidDuplicateTypes()
+    {
+        TypeContract Type = Sample.CreateTypeContract();
+        NamespaceContract Duplicates = Sample.CreateNamespaceContract() with { Types = [Type, Type] };
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Duplicates.IsNamespaceValid, Is.True);
+        Assert.That(Duplicates.IsValid, Is.False);
+    }
+
+    [Test]
     public void TestIsValid()
     {
         NamespaceContract WithTypes = Sample.CreateNamespaceContract();

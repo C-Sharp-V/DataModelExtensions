@@ -119,6 +119,23 @@ internal class MethodContractExtensionTest
     }
 
     [Test]
+    public void TestIsValidDuplicates()
+    {
+        MethodContract Instance = Sample.CreateMethodContract() with
+        {
+            Preconditions = [Sample.CreatePrecondition(), Sample.CreatePrecondition()],
+            Postconditions = [Sample.CreatePostcondition(), Sample.CreatePostcondition()],
+            Exceptions = [Sample.CreateFullTypeName(), Sample.CreateFullTypeName()],
+        };
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Instance.IsPreconditionsValid, Is.True);
+        Assert.That(Instance.IsPostconditionsValid, Is.True);
+        Assert.That(Instance.IsExceptionsValid, Is.True);
+        Assert.That(Instance.IsValid, Is.True);
+    }
+
+    [Test]
     public void TestIsValidInvalidMember()
     {
         MethodContract InvalidSignature = Sample.CreateMethodContract(Sample.Invalid);

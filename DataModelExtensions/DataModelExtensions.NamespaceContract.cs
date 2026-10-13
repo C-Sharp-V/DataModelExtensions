@@ -24,9 +24,10 @@ public static partial class DataModelExtensions
         /// Gets a value indicating whether the <see cref="NamespaceContract.Types"/> member is valid.
         /// </summary>
         public bool IsTypesValid
-            => namespaceContract.IsNamespaceValid
-                ? namespaceContract.Types.All(p => p.IsValidForNamespace(namespaceContract.Namespace))
-                : namespaceContract.Types.All(p => p.IsValid);
+            => (namespaceContract.IsNamespaceValid
+                   ? namespaceContract.Types.All(p => p.IsValidForNamespace(namespaceContract.Namespace))
+                   : namespaceContract.Types.All(p => p.IsValid)) &&
+               HasNoDuplicates(namespaceContract.Types.Select(p => p.Signature));
 
         /// <summary>
         /// Gets a value indicating whether the entire instance is valid.

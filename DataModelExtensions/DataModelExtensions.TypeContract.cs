@@ -25,16 +25,18 @@ public static partial class DataModelExtensions
         /// Gets a value indicating whether the <see cref="TypeContract.Methods"/> member is valid.
         /// </summary>
         public bool IsMethodsValid
-            => StringFormatHelper.TryParseDeclaringTypeSignature(typeContract.Signature, out (string NamespaceQualifiedName, string Identifier, int GenericParameterCount) Parts)
-                ? IsMethodsValidForDeclaringType(typeContract, Parts.GenericParameterCount)
-                : typeContract.Methods.All(p => p.IsValid);
+            => (StringFormatHelper.TryParseDeclaringTypeSignature(typeContract.Signature, out (string NamespaceQualifiedName, string Identifier, int GenericParameterCount) Parts)
+                   ? IsMethodsValidForDeclaringType(typeContract, Parts.GenericParameterCount)
+                   : typeContract.Methods.All(p => p.IsValid)) &&
+               HasNoDuplicateMethods(typeContract);
 
         /// <summary>
         /// Gets a value indicating whether the entire instance is valid, when the namespace that contains the type is not known.
         /// </summary>
         public bool IsValid
             => StringFormatHelper.TryParseDeclaringTypeSignature(typeContract.Signature, out (string NamespaceQualifiedName, string Identifier, int GenericParameterCount) Parts) &&
-               IsMethodsValidForDeclaringType(typeContract, Parts.GenericParameterCount);
+               IsMethodsValidForDeclaringType(typeContract, Parts.GenericParameterCount) &&
+               HasNoDuplicateMethods(typeContract);
 
         /// <summary>
         /// Checks whether the <see cref="TypeContract.Signature"/> member is valid for a type in the specified namespace.
@@ -55,4 +57,7 @@ public static partial class DataModelExtensions
 
     private static bool IsMethodsValidForDeclaringType(TypeContract typeContract, int declaringTypeGenericParameterCount)
         => typeContract.Methods.All(p => p.IsValidForDeclaringType(declaringTypeGenericParameterCount));
+
+    private static bool HasNoDuplicateMethods(TypeContract typeContract)
+        => HasNoDuplicates(typeContract.Methods.Select(p => p.Signature));
 }

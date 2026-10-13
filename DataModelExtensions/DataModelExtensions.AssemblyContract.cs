@@ -20,7 +20,8 @@ public static partial class DataModelExtensions
         /// Gets a value indicating whether the <see cref="AssemblyContract.Namespaces"/> member is valid.
         /// </summary>
         public bool IsNamespacesValid
-            => assemblyContract.Namespaces.All(p => p.IsValid);
+            => assemblyContract.Namespaces.All(p => p.IsValid) &&
+               HasNoDuplicates(assemblyContract.Namespaces.Select(p => p.Namespace));
 
         /// <summary>
         /// Gets a value indicating whether the entire instance is valid.
