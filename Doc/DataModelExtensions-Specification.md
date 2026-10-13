@@ -192,12 +192,14 @@ Methods `ToNamespaceQualifiedName` and `TryParseNamespaceQualifiedName` are inve
 + The identifier must not be `null`, otherwise the method throws `ArgumentNullException`.
 + The identifier must be a valid identifier (validated using the `IsValidIdentifier` method), otherwise the method throws `ArgumentException`.
 + The number of type parameters must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
++ If the number of type parameters is zero, the type name does not include a number of type parameters.
 
 `string ToTypeName((string Identifier, int GenericParameterCount) parts)` is a shortcut to the method above that returns the same result after deconstructing `parts`.
 
 `bool TryParseTypeName(string typeName, out (string Identifier, int GenericParameterCount) parts)` gets an identifier and a number of type parameters from a type name.
 + `typeName` must not be `null`, otherwise the method throws `ArgumentNullException`.
 + The method returns `false` if the string is not a valid type name, otherwise it returns `true` and fills `parts` with the parsed values.
++ `GenericParameterCount` is zero if the type name does not include a number of type parameters.
 
 Methods `ToTypeName` and `TryParseTypeName` are inverses of each other. Calling both methods in sequence for a valid type name returns the original value.
 
@@ -242,6 +244,7 @@ Methods `ToFullTypeName` and `TryParseFullTypeName` are inverses of each other:
 + The identifier must be either a valid identifier (validated using the `IsValidIdentifier` method) or `#ctor`, otherwise the method throws `ArgumentException`.
 + `methodGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
 + `methodGenericParameterCount` must be zero if the identifier is `#ctor`, otherwise the method throws `ArgumentException`.
++ If `methodGenericParameterCount` is zero, the method signature does not include a number of type parameters.
 + The `parameters` collection can be empty.
 + `declaringTypeGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
 + No element in `parameters` can be `null`, otherwise the method throws `ArgumentException`.
@@ -253,6 +256,7 @@ Methods `ToFullTypeName` and `TryParseFullTypeName` are inverses of each other:
 + `methodSignature` must not be `null`, otherwise the method throws `ArgumentNullException`.
 + `declaringTypeGenericParameterCount` represents the number of type parameters for the enclosing declaring type. It must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
 + The method returns `false` if the string is not a valid method signature, otherwise it returns `true` and fills `parts` with the parsed values.
++ `MethodGenericParameterCount` is zero if the method signature does not include a number of type parameters.
 + The method returns `false` if the string contains parentheses `()` but no parameters in `Parameters`.
 + The method returns `false` if the identifier part is `#ctor` but the number of type parameters (as returned in `MethodGenericParameterCount`) is not zero.
 + A method signature is valid only if `TryParseParameterType` returns `true` for each of its parameter types, with the value of `declaringTypeGenericParameterCount` and the number of type parameters found in the signature.
@@ -379,12 +383,14 @@ Note: `MaxNestingDepth` is a property and not a constant so that a future versio
 + `namespaceQualifiedName` and `identifier` must not be `null`, otherwise the method throws `ArgumentNullException`.
 + The identifier must be a valid identifier (validated using the `IsValidIdentifier` method), otherwise the method throws `ArgumentException`.
 + `genericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
++ If `genericParameterCount` is zero, the declaring type signature does not include a number of type parameters.
 
 `string ToDeclaringTypeSignature((string NamespaceQualifiedName, string Identifier, int GenericParameterCount) parts)` is a shortcut to the method above that returns the same result after deconstructing `parts`.
 
 `bool TryParseDeclaringTypeSignature(string declaringTypeSignature, out (string NamespaceQualifiedName, string Identifier, int GenericParameterCount) parts)` gets a namespace qualified name, an identifier and a number of type parameters from a declaring type signature.
 + `declaringTypeSignature` must not be `null`, otherwise the method throws `ArgumentNullException`.
 + The method returns `false` if the string is not a valid declaring type signature, otherwise it returns `true` and fills `parts` with the parsed values.
++ `GenericParameterCount` is zero if the declaring type signature does not include a number of type parameters.
 
 Note: `TryParseFullTypeName` accepts the same strings as `TryParseDeclaringTypeSignature` and performs the same validation. Only the returned values differ.
 
