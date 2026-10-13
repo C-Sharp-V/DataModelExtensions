@@ -44,9 +44,13 @@ To implement these extensions, refer to the data model specification document, w
 
 ### Versioning
 
-This is the specification of version 1.0.1 of the data model extensions. Future versions must keep the major and minor parts of the version number identical to those of the data model they apply to. The third part is incremented for any change to the extensions that does not follow a change of the data model.
+This is the specification of version 1.1 of the data model extensions. It references version 1.0 of the [data model][data-model-spec].
 
-When the version of the data model specification changes, and this specification is updated, the third part of the version number is reset to zero.
+The version number of this specification isn't tied to the version number of the data model. If the data model changes, but the result is not observable as a change in extensions, the version number of the data model extensions stays the same.
+
+Future versions of the specification must update the version number as follows:
++ If features are added, only the minor version number is incremented.
++ If existing features are modified or removed, the major version number is incremented, and the minor version is reset to zero.
 
 ### `FullTypeName` Extension
 
