@@ -46,11 +46,11 @@ To implement these extensions, refer to the data model specification document, w
 
 This is the specification of version 1.1 of the data model extensions. It references version 1.0 of the [data model][data-model-spec].
 
-The version number of this specification isn't tied to the version number of the data model. If the data model changes, but the result is not observable as a change in extensions, the version number of the data model extensions stays the same.
+The version number of this specification isn't tied to the version number of the data model. If the data model changes, but the result is not observable as a change in extensions, the version number of the data model extensions stays the same. Updating the referenced version alone does not change the version of this specification.
 
 Future versions of the specification must update the version number as follows:
 + If features are added, only the minor version number is incremented.
-+ If existing features are modified or removed, the major version number is incremented, and the minor version is reset to zero.
++ If existing features are modified or removed, the major version number is incremented, and the minor version number is reset to zero.
 
 ### `FullTypeName` Extension
 
