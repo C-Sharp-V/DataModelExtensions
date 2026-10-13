@@ -1,5 +1,6 @@
 namespace CSharpV.Models;
 
+using System;
 using System.Globalization;
 
 /// <summary>
@@ -11,9 +12,12 @@ public static class IdentifierHelper
     /// Checks whether a string is a valid identifier.
     /// </summary>
     /// <param name="identifier">The string to check.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="identifier"/> is <see langword="null"/>.</exception>
     public static bool IsValidIdentifier(string identifier)
     {
-        if (string.IsNullOrEmpty(identifier) || !IsStartCharacter(identifier[0]))
+        ArgumentNullException.ThrowIfNull(identifier);
+
+        if (identifier.Length == 0 || !IsStartCharacter(identifier[0]))
             return false;
 
         for (int i = 1; i < identifier.Length; i++)

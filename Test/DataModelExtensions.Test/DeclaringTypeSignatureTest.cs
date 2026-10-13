@@ -26,14 +26,26 @@ internal class DeclaringTypeSignatureTest
     {
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(() => StringFormatHelper.ToDeclaringTypeSignature(namespaceQualifiedName, "Int32", genericParameterCount: 0),
-                    Throws.ArgumentException.With.Property(nameof(ArgumentException.Message)).EqualTo($"'{namespaceQualifiedName}' is not a valid namespace qualified name. (Parameter 'namespaceQualifiedName')"));
+                    Throws.ArgumentException.With.Message.EqualTo($"'{namespaceQualifiedName}' is not a valid namespace qualified name. (Parameter 'namespaceQualifiedName')"));
         Assert.That(() => StringFormatHelper.ToDeclaringTypeSignature((namespaceQualifiedName, "Int32", 0)),
-                    Throws.ArgumentException.With.Property(nameof(ArgumentException.Message)).EqualTo($"'{namespaceQualifiedName}' is not a valid namespace qualified name. (Parameter 'namespaceQualifiedName')"));
+                    Throws.ArgumentException.With.Message.EqualTo($"'{namespaceQualifiedName}' is not a valid namespace qualified name. (Parameter 'namespaceQualifiedName')"));
     }
 
     [Test]
     public void TestToEmptyNamespace()
         => Assert.That(() => StringFormatHelper.ToDeclaringTypeSignature(string.Empty, "Int32", genericParameterCount: 0), Throws.TypeOf<ArgumentException>());
+
+    [Test]
+    public void TestToNullNamespace()
+    {
+        string NullNamespace = Sample.CreateNull<string>();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(() => StringFormatHelper.ToDeclaringTypeSignature(NullNamespace, "Int32", genericParameterCount: 0),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("namespaceQualifiedName"));
+        Assert.That(() => StringFormatHelper.ToDeclaringTypeSignature((NullNamespace, "Int32", 0)),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("namespaceQualifiedName"));
+    }
 
     [TestCase("1x")]
     [TestCase("a.b")]
@@ -51,6 +63,18 @@ internal class DeclaringTypeSignatureTest
     [Test]
     public void TestToEmptyIdentifier()
         => Assert.That(() => StringFormatHelper.ToDeclaringTypeSignature(Sample.Namespace, string.Empty, genericParameterCount: 0), Throws.TypeOf<ArgumentException>());
+
+    [Test]
+    public void TestToNullIdentifier()
+    {
+        string NullIdentifier = Sample.CreateNull<string>();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(() => StringFormatHelper.ToDeclaringTypeSignature(Sample.Namespace, NullIdentifier, genericParameterCount: 0),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("identifier"));
+        Assert.That(() => StringFormatHelper.ToDeclaringTypeSignature((Sample.Namespace, NullIdentifier, 0)),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("identifier"));
+    }
 
     [Test]
     public void TestToNegativeCount()

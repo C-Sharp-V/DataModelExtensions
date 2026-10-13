@@ -167,6 +167,19 @@ internal class TypeContractExtensionTest
     }
 
     [Test]
+    public void TestForNamespaceNull()
+    {
+        string NullNamespace = Sample.CreateNull<string>();
+        TypeContract Instance = Sample.CreateTypeContract();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(() => Instance.IsSignatureValidForNamespace(NullNamespace),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("namespaceQualifiedName"));
+        Assert.That(() => Instance.IsValidForNamespace(NullNamespace),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("namespaceQualifiedName"));
+    }
+
+    [Test]
     public void TestIsValidForNamespace()
     {
         TypeContract NotGeneric = Sample.CreateTypeContract();

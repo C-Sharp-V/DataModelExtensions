@@ -13,7 +13,7 @@ public static partial class StringFormatHelper
     /// <param name="namespaceQualifiedName">The namespace qualified name.</param>
     /// <param name="identifier">The identifier.</param>
     /// <param name="genericParameterCount">The number of type parameters.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="namespaceQualifiedName"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="namespaceQualifiedName"/> or <paramref name="identifier"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="namespaceQualifiedName"/> is not a valid namespace qualified name, or <paramref name="identifier"/> is not a valid identifier.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="genericParameterCount"/> is negative.</exception>
     public static string ToDeclaringTypeSignature(string namespaceQualifiedName, string identifier, int genericParameterCount)
@@ -27,7 +27,7 @@ public static partial class StringFormatHelper
     /// Returns a declaring type signature built from a namespace qualified name, an identifier and a number of type parameters.
     /// </summary>
     /// <param name="parts">The namespace qualified name, the identifier and the number of type parameters.</param>
-    /// <exception cref="ArgumentNullException">The namespace qualified name in <paramref name="parts"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException">The namespace qualified name or the identifier in <paramref name="parts"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The namespace qualified name or the identifier in <paramref name="parts"/> is not valid.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The number of type parameters in <paramref name="parts"/> is negative.</exception>
     public static string ToDeclaringTypeSignature((string NamespaceQualifiedName, string Identifier, int GenericParameterCount) parts)

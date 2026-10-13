@@ -42,14 +42,20 @@ public static partial class DataModelExtensions
         /// Checks whether the <see cref="TypeContract.Signature"/> member is valid for a type in the specified namespace.
         /// </summary>
         /// <param name="namespaceQualifiedName">The qualified name of the namespace that contains the type.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="namespaceQualifiedName"/> is <see langword="null"/>.</exception>
         public bool IsSignatureValidForNamespace(string namespaceQualifiedName)
-            => StringFormatHelper.TryParseDeclaringTypeSignature(typeContract.Signature, out (string NamespaceQualifiedName, string Identifier, int GenericParameterCount) Parts) &&
-               string.Equals(Parts.NamespaceQualifiedName, namespaceQualifiedName, StringComparison.Ordinal);
+        {
+            ArgumentNullException.ThrowIfNull(namespaceQualifiedName);
+
+            return StringFormatHelper.TryParseDeclaringTypeSignature(typeContract.Signature, out (string NamespaceQualifiedName, string Identifier, int GenericParameterCount) Parts) &&
+                   string.Equals(Parts.NamespaceQualifiedName, namespaceQualifiedName, StringComparison.Ordinal);
+        }
 
         /// <summary>
         /// Checks whether the entire instance is valid for a type in the specified namespace.
         /// </summary>
         /// <param name="namespaceQualifiedName">The qualified name of the namespace that contains the type.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="namespaceQualifiedName"/> is <see langword="null"/>.</exception>
         public bool IsValidForNamespace(string namespaceQualifiedName)
             => typeContract.IsSignatureValidForNamespace(namespaceQualifiedName) && typeContract.IsValid;
     }

@@ -38,6 +38,18 @@ internal class TypeNameTest
         => Assert.That(() => StringFormatHelper.ToTypeName(string.Empty, genericParameterCount: 0), Throws.TypeOf<ArgumentException>());
 
     [Test]
+    public void TestToNullIdentifier()
+    {
+        string NullIdentifier = Sample.CreateNull<string>();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(() => StringFormatHelper.ToTypeName(NullIdentifier, genericParameterCount: 0),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("identifier"));
+        Assert.That(() => StringFormatHelper.ToTypeName((NullIdentifier, 0)),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("identifier"));
+    }
+
+    [Test]
     public void TestToNegativeCount()
     {
         using IDisposable Scope = Assert.EnterMultipleScope();

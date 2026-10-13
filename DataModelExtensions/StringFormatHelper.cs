@@ -13,7 +13,7 @@ public static partial class StringFormatHelper
     /// </summary>
     /// <param name="parts">The identifiers.</param>
     /// <exception cref="ArgumentNullException"><paramref name="parts"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="parts"/> is empty, or contains a string that is not a valid identifier.</exception>
+    /// <exception cref="ArgumentException"><paramref name="parts"/> is empty, contains a <see langword="null"/> element, or contains a string that is not a valid identifier.</exception>
     public static string ToNamespaceQualifiedName(IEnumerable<string> parts)
     {
         ArgumentNullException.ThrowIfNull(parts);
@@ -22,6 +22,8 @@ public static partial class StringFormatHelper
 
         if (IdentifierList.Count == 0)
             throw new ArgumentException("A namespace qualified name contains at least one identifier.", nameof(parts));
+
+        ThrowIfContainsNull(IdentifierList, nameof(parts));
 
         foreach (string Identifier in IdentifierList)
             ThrowIfInvalidIdentifier(Identifier, nameof(parts));

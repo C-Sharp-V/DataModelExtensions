@@ -19,8 +19,8 @@ public static partial class StringFormatHelper
     /// <param name="methodGenericParameterCount">The number of type parameters of the method.</param>
     /// <param name="parameters">The parameter types.</param>
     /// <param name="declaringTypeGenericParameterCount">The number of type parameters of the declaring type.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="parameters"/> is <see langword="null"/>, or contains a <see langword="null"/> element.</exception>
-    /// <exception cref="ArgumentException"><paramref name="identifier"/> is neither a valid identifier nor <c>#ctor</c>, <paramref name="identifier"/> is <c>#ctor</c> and <paramref name="methodGenericParameterCount"/> is greater than zero, or <paramref name="parameters"/> contains a string that is not a valid parameter type.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="identifier"/> or <paramref name="parameters"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="identifier"/> is neither a valid identifier nor <c>#ctor</c>, <paramref name="identifier"/> is <c>#ctor</c> and <paramref name="methodGenericParameterCount"/> is greater than zero, or <paramref name="parameters"/> contains a <see langword="null"/> element or a string that is not a valid parameter type.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="methodGenericParameterCount"/> or <paramref name="declaringTypeGenericParameterCount"/> is negative.</exception>
     public static string ToMethodSignature(string identifier,
                                            int methodGenericParameterCount,
@@ -37,6 +37,7 @@ public static partial class StringFormatHelper
             throw new ArgumentException("A constructor has no type parameters.", nameof(methodGenericParameterCount));
 
         List<string> ParameterList = [.. parameters];
+        ThrowIfContainsNull(ParameterList, nameof(parameters));
         ThrowIfInvalidParameterTypeList(ParameterList, declaringTypeGenericParameterCount, methodGenericParameterCount, nameof(parameters));
 
         string TypeParameters = methodGenericParameterCount > 0 ? $"{DoubleBacktick}{methodGenericParameterCount}" : string.Empty;
@@ -50,8 +51,8 @@ public static partial class StringFormatHelper
     /// </summary>
     /// <param name="parts">The identifier, the number of type parameters of the method and the parameter types.</param>
     /// <param name="declaringTypeGenericParameterCount">The number of type parameters of the declaring type.</param>
-    /// <exception cref="ArgumentNullException">The parameter types in <paramref name="parts"/> are <see langword="null"/>, or contain a <see langword="null"/> element.</exception>
-    /// <exception cref="ArgumentException">The identifier in <paramref name="parts"/> is neither a valid identifier nor <c>#ctor</c>, it is <c>#ctor</c> and the number of type parameters in <paramref name="parts"/> is greater than zero, or the parameter types in <paramref name="parts"/> contain a string that is not a valid parameter type.</exception>
+    /// <exception cref="ArgumentNullException">The identifier or the parameter types in <paramref name="parts"/> are <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The identifier in <paramref name="parts"/> is neither a valid identifier nor <c>#ctor</c>, it is <c>#ctor</c> and the number of type parameters in <paramref name="parts"/> is greater than zero, or the parameter types in <paramref name="parts"/> contain a <see langword="null"/> element or a string that is not a valid parameter type.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The number of type parameters in <paramref name="parts"/>, or <paramref name="declaringTypeGenericParameterCount"/>, is negative.</exception>
     public static string ToMethodSignature((string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters) parts,
                                            int declaringTypeGenericParameterCount)

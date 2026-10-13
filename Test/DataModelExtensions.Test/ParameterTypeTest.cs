@@ -108,6 +108,18 @@ internal class ParameterTypeTest
         => Assert.That(() => StringFormatHelper.ToParameterType(string.Empty, "String", [], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
                        Throws.TypeOf<ArgumentException>());
 
+    [Test]
+    public void TestToNullNamespace()
+    {
+        string NullNamespace = Sample.CreateNull<string>();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(() => StringFormatHelper.ToParameterType(NullNamespace, "String", [], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("namespaceQualifiedName"));
+        Assert.That(() => StringFormatHelper.ToParameterType((-1, 0, 0, NullNamespace, "String", [])),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("namespaceQualifiedName"));
+    }
+
     [TestCase("1x")]
     [TestCase("a.b")]
     [TestCase("a b")]
@@ -123,6 +135,18 @@ internal class ParameterTypeTest
     public void TestToEmptyIdentifier()
         => Assert.That(() => StringFormatHelper.ToParameterType(Sample.Namespace, string.Empty, [], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
                        Throws.TypeOf<ArgumentException>());
+
+    [Test]
+    public void TestToNullIdentifier()
+    {
+        string NullIdentifier = Sample.CreateNull<string>();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(() => StringFormatHelper.ToParameterType(Sample.Namespace, NullIdentifier, [], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("identifier"));
+        Assert.That(() => StringFormatHelper.ToParameterType((-1, 0, 0, Sample.Namespace, NullIdentifier, [])),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("identifier"));
+    }
 
     [Test]
     public void TestToNegativeDeclaringTypeCount()
@@ -162,7 +186,7 @@ internal class ParameterTypeTest
                                                              ["System.String", NullString],
                                                              declaringTypeGenericParameterCount: 0,
                                                              methodGenericParameterCount: 0),
-                    Throws.ArgumentNullException);
+                    Throws.TypeOf<ArgumentException>());
     }
 
     [TestCase("not valid", 1, 1)]
@@ -203,12 +227,12 @@ internal class ParameterTypeTest
     [Test]
     public void TestToFromTupleNoCount()
         => Assert.That(() => StringFormatHelper.ToParameterType((0, 0, 0, string.Empty, string.Empty, [])),
-                       Throws.ArgumentException.With.Property(nameof(ArgumentException.Message)).EqualTo("A type parameter index requires exactly one of the two numbers of type parameters to be greater than zero. (Parameter 'parts')"));
+                       Throws.ArgumentException.With.Message.EqualTo("A type parameter index requires exactly one of the two numbers of type parameters to be greater than zero. (Parameter 'parts')"));
 
     [Test]
     public void TestToFromTupleBothCounts()
         => Assert.That(() => StringFormatHelper.ToParameterType((0, 1, 1, string.Empty, string.Empty, [])),
-                       Throws.ArgumentException.With.Property(nameof(ArgumentException.Message)).EqualTo("A type parameter index requires exactly one of the two numbers of type parameters to be greater than zero. (Parameter 'parts')"));
+                       Throws.ArgumentException.With.Message.EqualTo("A type parameter index requires exactly one of the two numbers of type parameters to be greater than zero. (Parameter 'parts')"));
 
     [TestCase(1, 1, 0)]
     [TestCase(1, 0, 1)]
@@ -242,7 +266,16 @@ internal class ParameterTypeTest
     [Test]
     public void TestToFromTupleInvalidTypeArgument()
         => Assert.That(() => StringFormatHelper.ToParameterType((-1, 0, 1, GenericNamespace, "Dictionary", [DeclaringTypeParameter, MethodTypeParameter])),
-                       Throws.ArgumentException.With.Property(nameof(ArgumentException.Message)).EqualTo("'`0,``0' contains a parameter type that is invalid or nested too deeply. (Parameter 'parameters')"));
+                       Throws.ArgumentException.With.Message.EqualTo("'`0,``0' contains a parameter type that is invalid or nested too deeply. (Parameter 'parameters')"));
+
+    [Test]
+    public void TestTryParseNull()
+    {
+        string NullParameterType = Sample.CreateNull<string>();
+
+        Assert.That(() => StringFormatHelper.TryParseParameterType(NullParameterType, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0, out _),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("parameterType"));
+    }
 
     [TestCase("System.String", "System", "String")]
     [TestCase("System.Text.StringBuilder", "System.Text", "StringBuilder")]

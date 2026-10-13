@@ -36,7 +36,7 @@ internal class NamespaceQualifiedNameTest
     [Test]
     public void TestToEmptyCollection()
         => Assert.That(() => StringFormatHelper.ToNamespaceQualifiedName([]),
-                       Throws.ArgumentException.With.Property(nameof(ArgumentException.Message)).EqualTo("A namespace qualified name contains at least one identifier. (Parameter 'parts')"));
+                       Throws.ArgumentException.With.Message.EqualTo("A namespace qualified name contains at least one identifier. (Parameter 'parts')"));
 
     [Test]
     public void TestToNullCollection()
@@ -58,6 +58,15 @@ internal class NamespaceQualifiedNameTest
     [Test]
     public void TestToEmptyIdentifier()
         => Assert.That(() => StringFormatHelper.ToNamespaceQualifiedName(["System", string.Empty]), Throws.TypeOf<ArgumentException>());
+
+    [Test]
+    public void TestToNullIdentifier()
+    {
+        string NullIdentifier = Sample.CreateNull<string>();
+
+        Assert.That(() => StringFormatHelper.ToNamespaceQualifiedName(["System", NullIdentifier]),
+                    Throws.ArgumentException.With.Message.EqualTo("The collection contains a null element. (Parameter 'parts')"));
+    }
 
     [Test]
     public void TestTryParseSingleIdentifier()

@@ -34,6 +34,15 @@ internal class IdentifierHelperTest
     public void TestEmpty()
         => Assert.That(IdentifierHelper.IsValidIdentifier(string.Empty), Is.False);
 
+    [Test]
+    public void TestNull()
+    {
+        string NullIdentifier = Sample.CreateNull<string>();
+
+        Assert.That(() => IdentifierHelper.IsValidIdentifier(NullIdentifier),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("identifier"));
+    }
+
     [TestCase(0x00C9, UnicodeCategory.UppercaseLetter)]
     [TestCase(0x00E9, UnicodeCategory.LowercaseLetter)]
     [TestCase(0x01C5, UnicodeCategory.TitlecaseLetter)]

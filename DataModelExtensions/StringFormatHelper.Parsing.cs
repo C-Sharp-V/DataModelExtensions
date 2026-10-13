@@ -104,6 +104,12 @@ public static partial class StringFormatHelper
     private static bool IsValidParameterTypeList(List<string> parameterTypeList, int declaringTypeGenericParameterCount, int methodGenericParameterCount)
         => parameterTypeList.TrueForAll(p => TryParseParameterType(p, declaringTypeGenericParameterCount, methodGenericParameterCount, out _));
 
+    private static void ThrowIfContainsNull(List<string> itemList, string parameterName)
+    {
+        if (itemList.Exists(p => p is null))
+            throw new ArgumentException("The collection contains a null element.", parameterName);
+    }
+
     private static void ThrowIfInvalidIdentifier(string identifier, [CallerArgumentExpression(nameof(identifier))] string? parameterName = null)
     {
         if (!IdentifierHelper.IsValidIdentifier(identifier))
