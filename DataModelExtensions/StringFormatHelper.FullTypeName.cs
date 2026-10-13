@@ -14,7 +14,13 @@ public static partial class StringFormatHelper
     /// <exception cref="ArgumentNullException"><paramref name="fullTypeName"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="fullTypeName"/> is not valid.</exception>
     public static string ToFullTypeName(FullTypeName fullTypeName)
-        => throw new NotImplementedException();
+    {
+        ArgumentNullException.ThrowIfNull(fullTypeName);
+
+        return fullTypeName.IsValid
+            ? $"{fullTypeName.Namespace}{Separator}{fullTypeName.TypeName}"
+            : throw new ArgumentException("The full type name is not valid.", nameof(fullTypeName));
+    }
 
     /// <summary>
     /// Gets a <see cref="FullTypeName"/> object from a full type name.
@@ -24,5 +30,17 @@ public static partial class StringFormatHelper
     /// <returns><see langword="true"/> if <paramref name="fullTypeNameText"/> is valid; otherwise, <see langword="false"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="fullTypeNameText"/> is <see langword="null"/>.</exception>
     public static bool TryParseFullTypeName(string fullTypeNameText, out FullTypeName fullTypeName)
-        => throw new NotImplementedException();
+    {
+        ArgumentNullException.ThrowIfNull(fullTypeNameText);
+
+        if (TrySplitNamespace(fullTypeNameText, out string Namespace, out string TypeName) &&
+            TryParseTypeName(TypeName, out _))
+        {
+            fullTypeName = new(Namespace, TypeName);
+            return true;
+        }
+
+        fullTypeName = new(string.Empty, string.Empty);
+        return false;
+    }
 }
