@@ -168,10 +168,9 @@ For methods with an `out` parameter, if the method returns `false`, the paramete
 
 If a method returns `true` and an `out` value must be ignored by the caller then it is set to `-1` for an `int`, to the empty string for a `String` and to an empty collection for a collection type.
 
-To ensure that building a string and parsing it are inverse operations, the following rule applies when parsing the type parameter count after a backtick:
-+ The count is valid if the part after the backtick consists of digits `0` to `9` only, fits in a C# `int`, does not contain leading zeroes and is greater than zero. Otherwise it is not valid.
-+ If it is an index and not a count that is parsed, the rule is relaxed to allow zero, written as the single digit `0`.
-+ The same rule applies for two backticks.
+When parsing a number of type parameters, or the index of a type parameter, after one or two backticks, the rules of the *Type Parameter Counts and Indexes* section of the [data model specification][data-model-spec] apply.
+
+Note: these rules give each count or index a single representation, which ensures that building a string and parsing it are inverse operations.
 
 ### Namespace Qualified Name
 
@@ -395,38 +394,12 @@ Methods `ToDeclaringTypeSignature` and `TryParseDeclaringTypeSignature` are inve
 
 The identifier helper contains a method used to check that a string is a valid identifier. This method is in the `IdentifierHelper` static class, in the `CSharpV.Models` namespace.
 
+The definition of a valid identifier can be found in the *Identifiers* section of the [data model specification][data-model-spec].
+
 `bool IsValidIdentifier(string identifier)` returns `true` if the string is a valid identifier, otherwise it returns `false`. The method throws `ArgumentNullException` if `identifier` is `null`, and does not throw any other exception.
 
-A string is a valid identifier if it meets all of the following conditions:
-+ It contains at least one character.
-+ Its first character is a start character.
-+ All its other characters are part characters.
-
-Characters are the UTF-16 code units of the string, each of them tested separately. The Unicode category of a character is the value returned by `char.GetUnicodeCategory` for that character.
-
-A start character is the underscore (`_`), or a character in one of these Unicode categories:
-+ `UppercaseLetter`
-+ `LowercaseLetter`
-+ `TitlecaseLetter`
-+ `ModifierLetter`
-+ `OtherLetter`
-+ `LetterNumber`
-
-A part character is a start character, or a character in one of these Unicode categories:
-+ `DecimalDigitNumber`
-+ `ConnectorPunctuation`
-+ `NonSpacingMark`
-+ `SpacingCombiningMark`
-+ `Format`
+Caveat: the method uses the Unicode tables of the runtime it runs on, which are those of the data model specification when it runs on .NET 10.
 
 All methods of the string format helper, including those whose name begins with `TryParse`, use `IsValidIdentifier` wherever a valid identifier is required.
-
-Note: these rules apply to names as they appear in assembly metadata and in documentation files, not as they are written in C# source code. They are the same as the rules of the `SyntaxFacts.IsValidIdentifier` method of the C# compiler. As a result:
-+ A C# keyword such as `class` is a valid identifier.
-+ A name that starts with `@` is not a valid identifier. In source code, `@` is only a prefix that allows a keyword to be used as a name, and is not part of the name.
-+ A Unicode escape sequence such as `\u0041` is not valid, because the backslash is not a part character.
-+ A character outside the Basic Multilingual Plane is not valid, because it is made of two surrogate code units and neither is a start or part character.
-+ No normalization is applied to the string.
-+ The constructor name `#ctor` is not a valid identifier. Methods that accept it test for it separately.
 
 [data-model-spec]: https://github.com/C-Sharp-V/DataModel/blob/master/Doc/DataModel-Specification.md
