@@ -30,7 +30,7 @@ Unless specified otherwise, all reference types, including `String`, are non-nul
 
 ## Data Model Extensions
 
-In each extension below, the expression *validates member* means that the corresponding helper method whose name begins with `TryParse` is called on the string, and the member is considered valid if the helper method returns `true`. Parsed values are discarded.
+In each extension below, for a `String` member the expression *validates member* means that the corresponding helper method whose name begins with `TryParse` is called on the string, and the member is considered valid if the helper method returns `true`. Parsed values are discarded.
 
 Strings are validated according to the data model specification in the *String Format Descriptions* section, using `TryParse...` methods specified for each member.
 
@@ -155,15 +155,15 @@ Note: since there is no requirement on the content of the `Hash`, `Name` and `Ve
 
 ## String Format Helper
 
-The string format helper contains methods to validate the format of various strings, or to build these strings from parts.
+The string format helper contains methods to validate the format of various strings, or to build these strings from parts or from objects of the data model.
 
-For methods with an `out` parameter, if the method returns `false`, the parameter is populated with the empty string for a `String`, zero for an `int` and an empty collection for collection types. If the `out` parameter is a tuple then the same rules apply for its members.
+For methods with an `out` parameter, if the method returns `false`, the parameter is populated with the empty string for a `String`, zero for an `int` and an empty collection for collection types. If the `out` parameter is an object of the data model the object's content is specified case by case. If the `out` parameter is a tuple then the same rules apply for its members.
 
 If a method returns `true` and an `out` value must be ignored by the caller then it is set to `-1` for an `int`, to the empty string for a `String` and to an empty collection for a collection type.
 
 To ensure that building a string and parsing it are inverse operations, the following rule applies when parsing the type parameter count after a backtick:
 + The count is valid if the part after the backtick consists of digits `0` to `9` only, fits in a C# `int`, does not contain leading zeroes and is greater than zero. Otherwise it is not valid.
-+ If it is an index and not a count that is parsed, the rule is relaxed to allow zero.
++ If it is an index and not a count that is parsed, the rule is relaxed to allow zero, written as the single digit `0`.
 + The same rule applies for two backticks.
 
 ### Namespace Qualified Name
@@ -189,6 +189,36 @@ Methods `ToNamespaceQualifiedName` and `TryParseNamespaceQualifiedName` are inve
 + The method returns `false` if the string is not a valid type name, otherwise it returns `true` and fills `parts` with the parsed values.
 
 Methods `ToTypeName` and `TryParseTypeName` are inverses of each other. Calling both methods in sequence for a valid type name returns the original value.
+
+### Full Type Name
+
+Methods in this section are not used by the extensions, but are useful to create or parse a full type name.
+
+Given a `FullTypeName` object, the full type name is a string, made from `Namespace`, followed by a dot, followed by `TypeName`.
+
+`string ToFullTypeName(FullTypeName fullTypeName)` returns a full type name from a `FullTypeName` object.
+
+`fullTypeName.IsValid` must return `true`, otherwise the method throws `ArgumentException`.
+
+`bool TryParseFullTypeName(string fullTypeNameText, out FullTypeName fullTypeName)` gets a `FullTypeName` object from a full type name.
+
+The method locates the last dot in the full type name. If no dot is found, the method returns `false`, otherwise it splits the string around that dot:
++ The left part is called the namespace name. This string is checked with `TryParseNamespaceQualifiedName`. The method returns `false` if the check fails.
++ The right part is called the type name. This string is checked with `TryParseTypeName`. The method returns `false` if the check fails.
+
+When the method returns `true` the `FullTypeName` object is initialized as follows:
++ `Namespace` is set to the namespace name.
++ `TypeName` is set to the type name.
+
+When the method returns `false` the `fullTypeName` parameter is initialized with all members set to the empty string.
+
+Example: in ``System.Collections.Generic.List`1`` the namespace name is `System.Collections.Generic` and the type name is ``List`1``.
+
+Note: `TryParseDeclaringTypeSignature` accepts the same strings as `TryParseFullTypeName` and performs the same validation. Only the returned values differ.
+
+Methods `ToFullTypeName` and `TryParseFullTypeName` are inverses of each other:
++ For a `FullTypeName` object whose `IsValid` is `true`, `TryParseFullTypeName` called on the result of `ToFullTypeName` returns `true` and an object with the same `Namespace` and `TypeName` values.
++ For a string for which `TryParseFullTypeName` returns `true`, `ToFullTypeName` called on the resulting object returns the original string.
 
 ### Method Signature
 
@@ -231,6 +261,7 @@ Parameter types can be generated or parsed using the methods below.
 + If `TypeParameterIndex` is greater than or equal to zero after deconstruction, one of the following methods is used:
   * `ToDeclaringTypeParameterType` if `DeclaringTypeGenericParameterCount` is greater than zero.
   * `ToMethodParameterType` if `MethodGenericParameterCount` is greater than zero.
+  * If one of `DeclaringTypeGenericParameterCount` or `MethodGenericParameterCount` is greater than zero, and the other is not, the actual value of the other count is ignored, even if negative.
   * If neither is greater than zero, or both are, this method throws `ArgumentException`. The caller decides whether `TypeParameterIndex` applies to a type parameter of the declaring type, or the method, by selecting which of `DeclaringTypeGenericParameterCount` or `MethodGenericParameterCount` is greater than zero.
 + Otherwise, the overload for `ToParameterType` taking `namespaceQualifiedName` as its first parameter is used, with the values of `DeclaringTypeGenericParameterCount` and `MethodGenericParameterCount`.
 
@@ -327,6 +358,8 @@ Note: `MaxNestingDepth` is a property and not a constant so that a future versio
 
 `bool TryParseDeclaringTypeSignature(string declaringTypeSignature, out (string NamespaceQualifiedName, string Identifier, int GenericParameterCount) parts)` gets a namespace qualified name, an identifier and a number of type parameters from a declaring type signature.
 + The method returns `false` if the string is not a valid declaring type signature, otherwise it returns `true` and fills `parts` with the parsed values.
+
+Note: `TryParseFullTypeName` accepts the same strings as `TryParseDeclaringTypeSignature` and performs the same validation. Only the returned values differ.
 
 Methods `ToDeclaringTypeSignature` and `TryParseDeclaringTypeSignature` are inverses of each other. Calling both methods in sequence for a valid declaring type signature returns the original value.
 
