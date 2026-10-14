@@ -40,7 +40,7 @@ public static partial class StringFormatHelper
             return true;
         }
 
-        fullTypeName = new(string.Empty, string.Empty);
+        fullTypeName = FullTypeName.Empty;
         return false;
     }
 }

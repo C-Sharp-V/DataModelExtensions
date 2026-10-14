@@ -43,7 +43,7 @@ public static partial class StringFormatHelper
             return true;
         }
 
-        fullMethodName = new(string.Empty, string.Empty, string.Empty);
+        fullMethodName = FullMethodName.Empty;
         return false;
     }
 
