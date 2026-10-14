@@ -33,7 +33,7 @@ if exist %RESULTFILEPATH% del %RESULTFILEPATH%
 dotnet test --output Detailed --coverage --coverage-output-format cobertura --coverage-output %RESULTFILEPATH%
 
 if not exist %RESULTFILEPATH% goto end
-%REPORTGENERATOR_EXE% -reports:%RESULTFILEPATH% -targetdir:.\CoverageReports "-assemblyfilters:+CSharpV.%PROJECTNAME%;+%TESTPROJECTNAME%" "-filefilters:-*.gabcd.cs"
+%REPORTGENERATOR_EXE% -reports:%RESULTFILEPATH% -targetdir:.\CoverageReports "-assemblyfilters:+CSharpV.%PROJECTNAME%;+%TESTPROJECTNAME%" "-filefilters:-*.g.cs"
 
 dotnet stryker --test-project ".\Test\%TESTPROJECTNAME%\%TESTPROJECTNAME%.csproj" --config-file ".\Test\%TESTPROJECTNAME%\stryker-config.json" --configuration:%CONFIGURATION% --output ".\Test\%TESTPROJECTNAME%"
 if exist .\Test\%TESTPROJECTNAME%\.gitignore del .\Test\%TESTPROJECTNAME%\.gitignore
