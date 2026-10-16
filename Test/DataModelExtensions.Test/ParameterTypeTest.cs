@@ -440,6 +440,77 @@ internal class ParameterTypeTest
         Assert.That(Parts.Parameters, Is.Empty);
     }
 
+    [TestCase("System.Int32[]")]
+    [TestCase("System.Int32[0:,0:]")]
+    [TestCase("System.Int32*")]
+    [TestCase("System.Int32@")]
+    [TestCase("`0[]")]
+    [TestCase("``0*")]
+    [TestCase("System.Collections.Generic.List{System.Int32}[]")]
+    public void TestTryParseSuffixed(string parameterType)
+    {
+        bool IsValid = StringFormatHelper.TryParseParameterType(parameterType,
+                                                                declaringTypeGenericParameterCount: 1,
+                                                                methodGenericParameterCount: 1,
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) Parts);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsValid, Is.False);
+        Assert.That(Parts.DeclaringTypeParameterIndex, Is.Zero);
+        Assert.That(Parts.MethodTypeParameterIndex, Is.Zero);
+        Assert.That(Parts.NamespaceQualifiedName, Is.Empty);
+        Assert.That(Parts.Identifier, Is.Empty);
+        Assert.That(Parts.Parameters, Is.Empty);
+    }
+
+    [Test]
+    public void TestTryParseSuffixedTypeArguments()
+    {
+        const string First = "System.Int32[0:,0:]";
+        const string Second = "``0*[]";
+        const string ParameterType = $"System.Collections.Generic.Dictionary{{{First},{Second}}}";
+        string[] Expected = [First, Second];
+
+        bool IsValid = StringFormatHelper.TryParseParameterType(ParameterType,
+                                                                declaringTypeGenericParameterCount: 0,
+                                                                methodGenericParameterCount: 1,
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) Parts);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsValid, Is.True);
+        Assert.That(Parts.NamespaceQualifiedName, Is.EqualTo(GenericNamespace));
+        Assert.That(Parts.Identifier, Is.EqualTo("Dictionary"));
+        Assert.That(Parts.Parameters, Is.EqualTo(Expected));
+    }
+
+    [TestCase("System.Collections.Generic.List{System.Int32[0:]}")]
+    [TestCase("System.Collections.Generic.List{System.Int32@}")]
+    [TestCase("System.Collections.Generic.List{``1[]}")]
+    [TestCase("System.Collections.Generic.List{`0*}")]
+    [TestCase("System.Collections.Generic.Dictionary{System.Int32[0:,0:}")]
+    [TestCase("System.Collections.Generic.Dictionary{System.Int32[0:,0:]],System.Int32}")]
+    public void TestTryParseInvalidSuffixedTypeArgument(string parameterType)
+        => Assert.That(StringFormatHelper.TryParseParameterType(parameterType, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 1, out _), Is.False);
+
+    [Test]
+    public void TestToSuffixedTypeArguments()
+    {
+        string Result = StringFormatHelper.ToParameterType(GenericNamespace,
+                                                           "Dictionary",
+                                                           ["System.Int32[0:,0:]", "`0*[]"],
+                                                           declaringTypeGenericParameterCount: 1,
+                                                           methodGenericParameterCount: 0);
+
+        Assert.That(Result, Is.EqualTo("System.Collections.Generic.Dictionary{System.Int32[0:,0:],`0*[]}"));
+    }
+
+    [TestCase("System.Int32@")]
+    [TestCase("System.Int32[0:]")]
+    [TestCase("``0[]")]
+    public void TestToInvalidSuffixedTypeArgument(string typeArgument)
+        => Assert.That(() => StringFormatHelper.ToParameterType(GenericNamespace, "List", [typeArgument], declaringTypeGenericParameterCount: 1, methodGenericParameterCount: 0),
+                       Throws.ArgumentException.With.Message.EqualTo($"'{typeArgument}' contains a parameter type that is invalid or nested too deeply. (Parameter 'parameters')"));
+
     [Test]
     public void TestTryParseEmpty()
     {

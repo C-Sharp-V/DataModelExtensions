@@ -2,6 +2,7 @@ namespace CSharpV.Models;
 
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 /// <content>
 /// Contains the methods for parameter types.
@@ -116,7 +117,7 @@ public static partial class StringFormatHelper
     /// <param name="declaringTypeGenericParameterCount">The number of type parameters of the declaring type.</param>
     /// <param name="methodGenericParameterCount">The number of type parameters of the method.</param>
     /// <param name="parts">The type parameter indexes, the namespace qualified name, the identifier and the type arguments upon return.</param>
-    /// <returns><see langword="true"/> if <paramref name="parameterType"/> is valid; otherwise, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> if <paramref name="parameterType"/> is a valid parameter type that is neither an array nor a pointer type; otherwise, <see langword="false"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="parameterType"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="declaringTypeGenericParameterCount"/> or <paramref name="methodGenericParameterCount"/> is negative.</exception>
     public static bool TryParseParameterType(string parameterType,
@@ -186,7 +187,7 @@ public static partial class StringFormatHelper
                                                 int maxNestingDepth)
         => typeArgumentList.Count == 0 ||
            (maxNestingDepth > 0 &&
-            typeArgumentList.TrueForAll(p => TryParseParameterType(p, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth - 1, out _)));
+            typeArgumentList.TrueForAll(p => IsValidParameterType(p, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth - 1)));
 
     private static void ThrowIfInvalidTypeArgumentList(List<string> typeArgumentList,
                                                        int declaringTypeGenericParameterCount,
@@ -195,6 +196,35 @@ public static partial class StringFormatHelper
     {
         if (!IsValidTypeArgumentList(typeArgumentList, declaringTypeGenericParameterCount, methodGenericParameterCount, MaxNestingDepth))
             throw new ArgumentException($"'{string.Join(ListSeparator, typeArgumentList)}' contains a parameter type that is invalid or nested too deeply.", parameterName);
+    }
+
+    // A parameter type without suffix never ends with a suffix character, so the last character tells which form the parameter type has.
+    private static bool IsValidParameterType(string parameterType,
+                                             int declaringTypeGenericParameterCount,
+                                             int methodGenericParameterCount,
+                                             int maxNestingDepth)
+        => parameterType switch
+        {
+            [.., ArraySuffixEnd] => TryParseArrayParameterType(parameterType, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth, out _),
+            [.., PointerSuffix] => TryParsePointerParameterType(parameterType, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth, out _),
+            _ => TryParseParameterType(parameterType, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth, out _),
+        };
+
+    // A suffix adds one level to the nesting depth of the parameter type that contains it, so the element type is validated with a limit one level lower.
+    private static bool IsValidElementType(string elementType,
+                                           int declaringTypeGenericParameterCount,
+                                           int methodGenericParameterCount,
+                                           int maxNestingDepth)
+        => maxNestingDepth > 0 &&
+           IsValidParameterType(elementType, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth - 1);
+
+    private static void ThrowIfInvalidElementType(string elementType,
+                                                  int declaringTypeGenericParameterCount,
+                                                  int methodGenericParameterCount,
+                                                  [CallerArgumentExpression(nameof(elementType))] string? parameterName = null)
+    {
+        if (!IsValidElementType(elementType, declaringTypeGenericParameterCount, methodGenericParameterCount, MaxNestingDepth))
+            throw new ArgumentException($"'{elementType}' is not a valid parameter type, or is nested too deeply.", parameterName);
     }
 
     private static bool TryParseTypeParameterIndex(string text, int genericParameterCount, out int typeParameterIndex)

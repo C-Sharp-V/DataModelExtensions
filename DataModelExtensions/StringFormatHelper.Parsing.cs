@@ -70,7 +70,7 @@ public static partial class StringFormatHelper
         }
     }
 
-    // Separators inside type arguments belong to a nested list. Items are not validated here: each one is parsed as a parameter type by the caller, and this rejects any item with unbalanced brackets.
+    // Separators inside type arguments or array suffixes belong to a nested list or to the bounds of an array. Items are not validated here: each one is parsed by the caller, and this rejects any item with unbalanced brackets.
     private static List<string> SplitList(string list)
     {
         List<string> ItemList = [];
@@ -81,11 +81,11 @@ public static partial class StringFormatHelper
         {
             char Character = list[i];
 
-            if (Character == TypeArgumentsStart)
+            if (Character is TypeArgumentsStart or ArraySuffixStart)
             {
                 Depth++;
             }
-            else if (Character == TypeArgumentsEnd)
+            else if (Character is TypeArgumentsEnd or ArraySuffixEnd)
             {
                 Depth--;
             }
@@ -101,8 +101,8 @@ public static partial class StringFormatHelper
         return ItemList;
     }
 
-    private static bool IsValidParameterTypeList(List<string> parameterTypeList, int declaringTypeGenericParameterCount, int methodGenericParameterCount)
-        => parameterTypeList.TrueForAll(p => TryParseParameterType(p, declaringTypeGenericParameterCount, methodGenericParameterCount, out _));
+    private static bool IsValidParameterList(List<string> parameterList, int declaringTypeGenericParameterCount, int methodGenericParameterCount)
+        => parameterList.TrueForAll(p => TryParseParameter(p, declaringTypeGenericParameterCount, methodGenericParameterCount, out _));
 
     private static void ThrowIfContainsNull(List<string> itemList, string parameterName)
     {
@@ -122,12 +122,12 @@ public static partial class StringFormatHelper
             throw new ArgumentException($"'{namespaceQualifiedName}' is not a valid namespace qualified name.", parameterName);
     }
 
-    private static void ThrowIfInvalidParameterTypeList(List<string> parameterTypeList,
-                                                        int declaringTypeGenericParameterCount,
-                                                        int methodGenericParameterCount,
-                                                        string parameterName)
+    private static void ThrowIfInvalidParameterList(List<string> parameterList,
+                                                    int declaringTypeGenericParameterCount,
+                                                    int methodGenericParameterCount,
+                                                    string parameterName)
     {
-        if (!IsValidParameterTypeList(parameterTypeList, declaringTypeGenericParameterCount, methodGenericParameterCount))
-            throw new ArgumentException($"'{string.Join(ListSeparator, parameterTypeList)}' contains an invalid parameter type.", parameterName);
+        if (!IsValidParameterList(parameterList, declaringTypeGenericParameterCount, methodGenericParameterCount))
+            throw new ArgumentException($"'{string.Join(ListSeparator, parameterList)}' contains an invalid parameter.", parameterName);
     }
 }

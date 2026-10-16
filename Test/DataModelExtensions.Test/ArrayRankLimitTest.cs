@@ -1,0 +1,125 @@
+namespace CSharpV.Models.Test;
+
+using System;
+using System.Linq;
+using NUnit.Framework;
+
+[TestFixture]
+internal class ArrayRankLimitTest
+{
+    private const int MaxRank = 32;
+    private const string IntType = "System.Int32";
+    private static readonly string ArrayAtLimit = CreateArrayType(MaxRank);
+    private static readonly string ArrayOverLimit = CreateArrayType(MaxRank + 1);
+
+    [Test]
+    public void TestTryParseArrayParameterTypeAtLimit()
+    {
+        bool IsValid = StringFormatHelper.TryParseArrayParameterType(ArrayAtLimit,
+                                                                     declaringTypeGenericParameterCount: 0,
+                                                                     methodGenericParameterCount: 0,
+                                                                     out (string ElementType, int Rank) Parts);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsValid, Is.True);
+        Assert.That(Parts.ElementType, Is.EqualTo(IntType));
+        Assert.That(Parts.Rank, Is.EqualTo(MaxRank));
+    }
+
+    [Test]
+    public void TestTryParseArrayParameterTypeOverLimit()
+    {
+        bool IsValid = StringFormatHelper.TryParseArrayParameterType(ArrayOverLimit,
+                                                                     declaringTypeGenericParameterCount: 0,
+                                                                     methodGenericParameterCount: 0,
+                                                                     out (string ElementType, int Rank) Parts);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsValid, Is.False);
+        Assert.That(Parts.ElementType, Is.Empty);
+        Assert.That(Parts.Rank, Is.Zero);
+    }
+
+    [Test]
+    public void TestToArrayParameterTypeAtLimit()
+    {
+        string Result = StringFormatHelper.ToArrayParameterType(IntType, MaxRank, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0);
+
+        Assert.That(Result, Is.EqualTo(ArrayAtLimit));
+    }
+
+    [TestCase(MaxRank + 1)]
+    [TestCase(int.MaxValue)]
+    public void TestToArrayParameterTypeOverLimit(int rank)
+    {
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(() => StringFormatHelper.ToArrayParameterType(IntType, rank, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+                    Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentOutOfRangeException.ParamName)).EqualTo("rank"));
+        Assert.That(() => StringFormatHelper.ToArrayParameterType((IntType, rank), declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+                    Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentOutOfRangeException.ParamName)).EqualTo("rank"));
+    }
+
+    [Test]
+    public void TestTryParseContainingArrayAtLimit()
+    {
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(StringFormatHelper.TryParseParameterType($"System.Collections.Generic.List{{{ArrayAtLimit}}}", declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0, out _), Is.True);
+        Assert.That(StringFormatHelper.TryParseArrayParameterType($"{ArrayAtLimit}[]", declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0, out _), Is.True);
+        Assert.That(StringFormatHelper.TryParsePointerParameterType($"{ArrayAtLimit}*", declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0, out _), Is.True);
+        Assert.That(StringFormatHelper.TryParseParameter($"{ArrayAtLimit}@", declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0, out _), Is.True);
+        Assert.That(StringFormatHelper.TryParseMethodSignature($"Fill({ArrayAtLimit})", declaringTypeGenericParameterCount: 0, out _), Is.True);
+        Assert.That(StringFormatHelper.TryParseFullMethodSignature($"System.Array.Fill({ArrayAtLimit})", out _), Is.True);
+    }
+
+    [Test]
+    public void TestTryParseContainingArrayOverLimit()
+    {
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(StringFormatHelper.TryParseParameterType($"System.Collections.Generic.List{{{ArrayOverLimit}}}", declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0, out _), Is.False);
+        Assert.That(StringFormatHelper.TryParseArrayParameterType($"{ArrayOverLimit}[]", declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0, out _), Is.False);
+        Assert.That(StringFormatHelper.TryParsePointerParameterType($"{ArrayOverLimit}*", declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0, out _), Is.False);
+        Assert.That(StringFormatHelper.TryParseParameter($"{ArrayOverLimit}@", declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0, out _), Is.False);
+        Assert.That(StringFormatHelper.TryParseMethodSignature($"Fill({ArrayOverLimit})", declaringTypeGenericParameterCount: 0, out _), Is.False);
+        Assert.That(StringFormatHelper.TryParseFullMethodSignature($"System.Array.Fill({ArrayOverLimit})", out _), Is.False);
+    }
+
+    [Test]
+    public void TestToContainingArrayOverLimit()
+    {
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(() => StringFormatHelper.ToParameterType(Sample.GenericNamespace, "List", [ArrayOverLimit], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Throws.TypeOf<ArgumentException>());
+        Assert.That(() => StringFormatHelper.ToArrayParameterType(ArrayOverLimit, rank: 1, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Throws.TypeOf<ArgumentException>());
+        Assert.That(() => StringFormatHelper.ToPointerParameterType(ArrayOverLimit, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Throws.TypeOf<ArgumentException>());
+        Assert.That(() => StringFormatHelper.ToParameter(ArrayOverLimit, isByReference: true, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Throws.TypeOf<ArgumentException>());
+        Assert.That(() => StringFormatHelper.ToMethodSignature("Fill", methodGenericParameterCount: 0, [ArrayOverLimit], declaringTypeGenericParameterCount: 0), Throws.TypeOf<ArgumentException>());
+    }
+
+    [Test]
+    public void TestExtensionsOverLimit()
+    {
+        MethodContract Contract = Sample.CreateMethodContract($"Fill({ArrayOverLimit})");
+        FullMethodName Name = Sample.CreateFullMethodName($"Fill({ArrayOverLimit})");
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Contract.IsSignatureValid, Is.False);
+        Assert.That(Contract.IsValid, Is.False);
+        Assert.That(Name.IsSignatureValid, Is.False);
+        Assert.That(Name.IsValid, Is.False);
+    }
+
+    [Test]
+    public void TestExtensionsAtLimit()
+    {
+        MethodContract Contract = Sample.CreateMethodContract($"Fill({ArrayAtLimit})");
+        FullMethodName Name = Sample.CreateFullMethodName($"Fill({ArrayAtLimit})");
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Contract.IsSignatureValid, Is.True);
+        Assert.That(Contract.IsValid, Is.True);
+        Assert.That(Name.IsSignatureValid, Is.True);
+        Assert.That(Name.IsValid, Is.True);
+    }
+
+    private static string CreateArrayType(int rank)
+        => $"{IntType}[{string.Join(',', Enumerable.Repeat("0:", rank))}]";
+}

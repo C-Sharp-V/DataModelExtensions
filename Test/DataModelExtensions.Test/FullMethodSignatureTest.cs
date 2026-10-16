@@ -67,6 +67,9 @@ internal class FullMethodSignatureTest
     [TestCase("System.Collections.Generic.List`1.Add(`0)", "System.Collections.Generic", "List`1", "Add(`0)")]
     [TestCase("System.Collections.Generic.Dictionary`2.Add(`0,`1)", "System.Collections.Generic", "Dictionary`2", "Add(`0,`1)")]
     [TestCase("System.Collections.Generic.List`1.ConvertAll``1(System.Converter{`0,``0})", "System.Collections.Generic", "List`1", "ConvertAll``1(System.Converter{`0,``0})")]
+    [TestCase("System.Int32.TryParse(System.String,System.Int32@)", "System", "Int32", "TryParse(System.String,System.Int32@)")]
+    [TestCase("System.Array.Copy(System.Byte*,System.Int32[0:,0:][])", "System", "Array", "Copy(System.Byte*,System.Int32[0:,0:][])")]
+    [TestCase("System.Collections.Generic.List`1.Fill(`0[0:,0:]@)", "System.Collections.Generic", "List`1", "Fill(`0[0:,0:]@)")]
     [TestCase("A.B.C", "A", "B", "C")]
     public void TestTryParse(string fullMethodSignature, string @namespace, string typeName, string signature)
     {

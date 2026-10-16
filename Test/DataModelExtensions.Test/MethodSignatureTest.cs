@@ -13,6 +13,9 @@ internal class MethodSignatureTest
     private const string DeclaringTypeParameter = "`0";
     private const string MethodTypeParameter = "``0";
     private const string ConverterType = "System.Converter{`0,``0}";
+    private const string RowType = "System.Int32[]";
+    private const string GridParameter = "System.Double[0:,0:]@";
+    private const string FillSignature = $"Fill({RowType},{GridParameter})";
 
     [Test]
     public void TestToNoParameter()
@@ -173,10 +176,14 @@ internal class MethodSignatureTest
     [TestCase("String")]
     [TestCase("System.String{}")]
     [TestCase("`1")]
+    [TestCase("System.String@@")]
+    [TestCase("System.String@[]")]
+    [TestCase("System.String[0:]")]
+    [TestCase("System.String[33]")]
     [TestCase("``1")]
     public void TestToInvalidParameter(string parameter)
         => Assert.That(() => StringFormatHelper.ToMethodSignature("Parse", methodGenericParameterCount: 1, [StringType, parameter], declaringTypeGenericParameterCount: 1),
-                       Throws.ArgumentException.With.Message.EqualTo($"'System.String,{parameter}' contains an invalid parameter type. (Parameter 'parameters')"));
+                       Throws.ArgumentException.With.Message.EqualTo($"'System.String,{parameter}' contains an invalid parameter. (Parameter 'parameters')"));
 
     [Test]
     public void TestTryParseNoParameter()
@@ -341,6 +348,17 @@ internal class MethodSignatureTest
     [TestCase("(System.String)")]
     [TestCase("1M")]
     [TestCase("@M")]
+    [TestCase("Parse(System.String@@)")]
+    [TestCase("Parse(System.String@*)")]
+    [TestCase("Parse(System.String[0:])")]
+    [TestCase("Parse(System.String[,])")]
+    [TestCase("Parse(System.String[0:,0:)")]
+    [TestCase("Parse(System.String[0:,0:]],System.Int32)")]
+    [TestCase("Parse(System.String[0:,0:],)")]
+    [TestCase("Parse(System.Collections.Generic.List{System.String@})")]
+    [TestCase("Parse(@)")]
+    [TestCase("Parse(*)")]
+    [TestCase("Parse([])")]
     [TestCase("System.M")]
     public void TestTryParseInvalid(string methodSignature)
     {
@@ -390,6 +408,11 @@ internal class MethodSignatureTest
     [TestCase("ConvertAll``1(System.Converter{`0,``0},``0)", 1)]
     [TestCase("#ctor", 0)]
     [TestCase("#ctor(System.Int32)", 0)]
+    [TestCase("TryParse(System.String,System.Int32@)", 0)]
+    [TestCase("Fill(System.Int32[],System.Double[0:,0:]@)", 0)]
+    [TestCase("Copy(System.Byte*,System.Int32[0:,0:][])", 0)]
+    [TestCase("Swap``1(``0@,``0@)", 0)]
+    [TestCase("Add(System.Collections.Generic.List{`0[]}*[])", 1)]
     public void TestParseThenBuild(string methodSignature, int declaringTypeGenericParameterCount)
     {
         bool IsValid = StringFormatHelper.TryParseMethodSignature(methodSignature,
@@ -421,4 +444,37 @@ internal class MethodSignatureTest
         Assert.That(Parts.MethodGenericParameterCount, Is.EqualTo(MethodCount));
         Assert.That(Parts.Parameters, Is.EqualTo(Parameters));
     }
+
+    [Test]
+    public void TestToSuffixedParameters()
+    {
+        string Result = StringFormatHelper.ToMethodSignature("Fill", methodGenericParameterCount: 0, [RowType, GridParameter], declaringTypeGenericParameterCount: 0);
+
+        Assert.That(Result, Is.EqualTo(FillSignature));
+    }
+
+    [Test]
+    public void TestTryParseSuffixedParameters()
+    {
+        string[] Expected = [RowType, GridParameter];
+
+        bool IsValid = StringFormatHelper.TryParseMethodSignature(FillSignature,
+                                                                  declaringTypeGenericParameterCount: 0,
+                                                                  out (string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters) Parts);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsValid, Is.True);
+        Assert.That(Parts.Identifier, Is.EqualTo("Fill"));
+        Assert.That(Parts.MethodGenericParameterCount, Is.Zero);
+        Assert.That(Parts.Parameters, Is.EqualTo(Expected));
+    }
+
+    [TestCase("Add(`0[])", 1, ExpectedResult = true)]
+    [TestCase("Add(`0[])", 0, ExpectedResult = false)]
+    [TestCase("Add(`0*@)", 1, ExpectedResult = true)]
+    [TestCase("Add(`0*@)", 0, ExpectedResult = false)]
+    [TestCase("Convert``1(``0[0:,0:])", 0, ExpectedResult = true)]
+    [TestCase("Convert``1(``1[0:,0:])", 0, ExpectedResult = false)]
+    public bool TestTryParseSuffixedTypeParameters(string methodSignature, int declaringTypeGenericParameterCount)
+        => StringFormatHelper.TryParseMethodSignature(methodSignature, declaringTypeGenericParameterCount, out _);
 }

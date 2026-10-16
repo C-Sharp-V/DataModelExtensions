@@ -42,9 +42,11 @@ To implement these extensions, refer to the data model specification document, w
 
 ### Versioning
 
-This is the specification of version 1.2 of the data model extensions. It references version 1.1 of the [data model][data-model-spec].
+This is the specification of version 1.3 of the data model extensions. It references version 1.2 of the [data model][data-model-spec].
 
 Version 1.2 extends `MethodContract.IsInheritDocValid`, which now also accepts `FullMethodName.Empty` as the value of `InheritDoc` (see the [`MethodContract` Extension](#methodcontract-extension) section). Objects that were valid in version 1.1 are still valid.
+
+Version 1.3 supports the method signatures of version 1.2 of the data model, whose parameters can be arrays, pointers and parameters passed by reference. It adds the methods of the [Parameter](#parameter) section, and the methods for array and pointer types of the [Parameter Type](#parameter-type) section. Existing methods accept the new formats wherever the data model allows them, the nesting depth limit also counts array and pointer suffixes (see the [Nesting Depth Limit](#nesting-depth-limit) section), and the rank of arrays is limited to that of .NET (see the [Array Rank Limit](#array-rank-limit) section). Strings and objects that were valid in version 1.2 are still valid, and existing methods return the same results for them.
 
 The version number of this specification isn't tied to the version number of the data model. If the data model changes, but the result is not observable as a change in extensions, the version number of the data model extensions stays the same. Updating the referenced version alone does not change the version of this specification.
 
@@ -168,7 +170,7 @@ Note about duplicates: the `Namespaces` collection must not contain two valid it
 
 The string format helper contains methods to validate the format of various strings, or to build these strings from parts or from objects of the data model.
 
-For methods with an `out` parameter, if the method returns `false`, the parameter is populated with the empty string for a `String`, zero for an `int` and an empty collection for collection types. If the `out` parameter is an object of the data model the object's content is specified case by case. If the `out` parameter is a tuple then the same rules apply for its members.
+For methods with an `out` parameter, if the method returns `false`, the parameter is populated with the empty string for a `String`, zero for an `int`, `false` for a `Boolean` and an empty collection for collection types. If the `out` parameter is an object of the data model the object's content is specified case by case. If the `out` parameter is a tuple then the same rules apply for its members.
 
 If a method returns `true` and an `out` value must be ignored by the caller then it is set to `-1` for an `int`, to the empty string for a `String` and to an empty collection for a collection type.
 
@@ -243,7 +245,7 @@ Methods `ToFullTypeName` and `TryParseFullTypeName` are inverses of each other:
 
 ### Method Signature
 
-`string ToMethodSignature(string identifier, int methodGenericParameterCount, IEnumerable<string> parameters, int declaringTypeGenericParameterCount)` returns a method signature from an identifier, a number of type parameters and a collection of parameter types. The number of type parameters of the declaring type is not part of the signature; it is only used to validate `parameters`.
+`string ToMethodSignature(string identifier, int methodGenericParameterCount, IEnumerable<string> parameters, int declaringTypeGenericParameterCount)` returns a method signature from an identifier, a number of type parameters and a collection of parameters. The number of type parameters of the declaring type is not part of the signature; it is only used to validate `parameters`.
 + `identifier` and `parameters` must not be `null`, otherwise the method throws `ArgumentNullException`.
 + The identifier must be either a valid identifier (validated using the `IsValidIdentifier` method) or `#ctor`, otherwise the method throws `ArgumentException`.
 + `methodGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
@@ -252,22 +254,60 @@ Methods `ToFullTypeName` and `TryParseFullTypeName` are inverses of each other:
 + The `parameters` collection can be empty.
 + `declaringTypeGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
 + No element in `parameters` can be `null`, otherwise the method throws `ArgumentException`.
-+ All elements in `parameters` must be valid parameter types, otherwise the method throws `ArgumentException`. An element is valid if `TryParseParameterType` returns `true` for it with the values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`.
++ All elements in `parameters` must be valid parameters, otherwise the method throws `ArgumentException`. An element is valid if `TryParseParameter` returns `true` for it with the values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`.
 
 `string ToMethodSignature((string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters) parts, int declaringTypeGenericParameterCount)` is a shortcut to the method above that returns the same result after deconstructing `parts`.
 
-`bool TryParseMethodSignature(string methodSignature, int declaringTypeGenericParameterCount, out (string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters) parts)` gets an identifier, a number of type parameters and a collection of parameter types from a method signature.
+`bool TryParseMethodSignature(string methodSignature, int declaringTypeGenericParameterCount, out (string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters) parts)` gets an identifier, a number of type parameters and a collection of parameters from a method signature.
 + `methodSignature` must not be `null`, otherwise the method throws `ArgumentNullException`.
 + `declaringTypeGenericParameterCount` represents the number of type parameters for the enclosing declaring type. It must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
 + The method returns `false` if the string is not a valid method signature, otherwise it returns `true` and fills `parts` with the parsed values.
 + `MethodGenericParameterCount` is zero if the method signature does not include a number of type parameters.
 + The method returns `false` if the string contains parentheses `()` but no parameters in `Parameters`.
 + The method returns `false` if the identifier part is `#ctor` but the number of type parameters (as returned in `MethodGenericParameterCount`) is not zero.
-+ A method signature is valid only if `TryParseParameterType` returns `true` for each of its parameter types, with the value of `declaringTypeGenericParameterCount` and the number of type parameters found in the signature.
++ A method signature is valid only if `TryParseParameter` returns `true` for each of its parameters, with the value of `declaringTypeGenericParameterCount` and the number of type parameters found in the signature.
+
+Example: for the method signature `Fill(System.Int32[],System.Double[0:,0:]@)`, `Parameters` contains `System.Int32[]` and `System.Double[0:,0:]@`.
 
 Methods `ToMethodSignature` and `TryParseMethodSignature` are inverses of each other. Calling both methods in sequence for a valid method signature, with the same value of `declaringTypeGenericParameterCount`, returns the original value.
 
-Parameter types can be generated or parsed using the methods below.
+### Parameter
+
+A parameter, as defined in the *Parameters* section of the [data model specification][data-model-spec], is a parameter type followed by an at sign (`@`) if the parameter is passed by reference. Parameters can be generated or parsed using the methods below.
+
+`string ToParameter(string parameterType, bool isByReference, int declaringTypeGenericParameterCount, int methodGenericParameterCount)` returns a parameter from a parameter type and an indication of whether the parameter is passed by reference.
++ `parameterType` must not be `null`, otherwise the method throws `ArgumentNullException`.
++ `declaringTypeGenericParameterCount` and `methodGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
++ `parameterType` must be a valid parameter type for the values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, as defined in the [Parameter Type](#parameter-type) section, otherwise the method throws `ArgumentException`.
++ If `isByReference` is `true`, the parameter is `parameterType` followed by an at sign. Otherwise, it is `parameterType`.
+
+`string ToParameter((string ParameterType, bool IsByReference) parts, int declaringTypeGenericParameterCount, int methodGenericParameterCount)` is a shortcut to the method above that returns the same result after deconstructing `parts`.
+
+`bool TryParseParameter(string parameter, int declaringTypeGenericParameterCount, int methodGenericParameterCount, out (string ParameterType, bool IsByReference) parts)` gets a parameter type and an indication of whether the parameter is passed by reference from a parameter.
++ `parameter` must not be `null`, otherwise the method throws `ArgumentNullException`.
++ `declaringTypeGenericParameterCount` and `methodGenericParameterCount` represent the number of type parameters for the enclosing declaring type, and the method, respectively. They must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
++ The method returns `false` if the string is not a valid parameter, otherwise it returns `true` and fills `parts` with the parsed values.
++ A parameter is valid only if the string without its final at sign, if any, is a valid parameter type for the values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`. As a consequence, the method returns `false` if the string contains more than one at sign, or an at sign anywhere else than at the end.
++ If the method returns `true`, `ParameterType` is the string without its final at sign, if any, and `IsByReference` is `true` if and only if the string ends with an at sign.
+
+Example: for the parameter `System.Int32[]@`, `ParameterType` is `System.Int32[]` and `IsByReference` is `true`. For the parameter `System.Int32[]`, `ParameterType` is `System.Int32[]` and `IsByReference` is `false`.
+
+Methods `ToParameter` (the tuple version) and `TryParseParameter` are inverses of each other:
++ If `ToParameter` returns a string for a tuple and given values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, `TryParseParameter` called with that string and the same values returns `true` and the original tuple.
++ If `TryParseParameter` returns `true` for a string and given values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, `ToParameter` called with the resulting tuple and the same values returns the original string.
+
+### Parameter Type
+
+A parameter type, as defined in the *Parameter Types* section of the [data model specification][data-model-spec], is a base type followed by zero or more suffixes. A parameter type has one of three forms, according to its last suffix:
++ A parameter type without suffix, which is a base type. It is generated with `ToDeclaringTypeParameterType`, `ToMethodParameterType` or `ToParameterType`, and parsed with `TryParseParameterType`.
++ An array type, whose last suffix is an array suffix. It is generated with `ToArrayParameterType` and parsed with `TryParseArrayParameterType`.
++ A pointer type, whose last suffix is an asterisk. It is generated with `ToPointerParameterType` and parsed with `TryParsePointerParameterType`.
+
+A string is a *valid parameter type* for given values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount` if one of `TryParseParameterType`, `TryParseArrayParameterType` and `TryParsePointerParameterType` returns `true` for it with these values. For any string and any values, at most one of these methods returns `true`.
+
+Note: a parameter, which can end with an at sign, is not a parameter type. The three methods above return `false` for a string that contains an at sign.
+
+Parameter types without suffix can be generated or parsed using the methods below.
 
 `string ToDeclaringTypeParameterType(int typeParameterIndex, int declaringTypeGenericParameterCount)` returns the parameter type that refers to a type parameter of the declaring type.
 + The index must be greater than or equal to zero, and less than `declaringTypeGenericParameterCount`, otherwise the method throws `ArgumentOutOfRangeException`.
@@ -282,7 +322,7 @@ Parameter types can be generated or parsed using the methods below.
 + The `parameters` collection can be empty.
 + `declaringTypeGenericParameterCount` and `methodGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
 + No element in `parameters` can be `null`, otherwise the method throws `ArgumentException`.
-+ All elements in `parameters` must be valid parameter types, otherwise the method throws `ArgumentException`. An element is valid if `TryParseParameterType` returns `true` for it with the same values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`.
++ All elements in `parameters` must be valid parameter types for the same values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, otherwise the method throws `ArgumentException`. Elements can be array or pointer types.
 + The nesting depth of the resulting parameter type must not exceed `MaxNestingDepth`, otherwise the method throws `ArgumentException`. See the [Nesting Depth Limit](#nesting-depth-limit) section.
 
 `string ToParameterType((int TypeParameterIndex, int DeclaringTypeGenericParameterCount, int MethodGenericParameterCount, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) parts)` is a shortcut to one of the three methods above that returns the same result after deconstructing `parts`, according to the rules below:
@@ -296,10 +336,10 @@ Parameter types can be generated or parsed using the methods below.
 `bool TryParseParameterType(string parameterType, int declaringTypeGenericParameterCount, int methodGenericParameterCount, out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) parts)` gets a type parameter index, or a namespace qualified name, an identifier and a collection of type arguments, from a parameter type.
 + `parameterType` must not be `null`, otherwise the method throws `ArgumentNullException`.
 + `declaringTypeGenericParameterCount` and `methodGenericParameterCount` represent the number of type parameters for the enclosing declaring type, and the method, respectively. They must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
-+ The method returns `false` if the string is not a valid parameter type, otherwise it returns `true` and fills `parts` with the parsed values.
++ The method returns `false` if the string is not a valid parameter type, or if it is an array or pointer type, otherwise it returns `true` and fills `parts` with the parsed values.
 + The method returns `false` if the string contains curly brackets `{}` but no type arguments in `Parameters`.
 + The method returns `false` if the nesting depth of the parameter type exceeds `MaxNestingDepth`. See the [Nesting Depth Limit](#nesting-depth-limit) section.
-+ A parameter type that refers to a type parameter is valid only if its index is less than `declaringTypeGenericParameterCount` or `methodGenericParameterCount`, whichever applies. A parameter type with type arguments is valid only if each type argument is itself a valid parameter type for the same counts; this applies recursively to nested type arguments.
++ A parameter type that refers to a type parameter is valid only if its index is less than `declaringTypeGenericParameterCount` or `methodGenericParameterCount`, whichever applies. A parameter type with type arguments is valid only if each type argument is itself a valid parameter type for the same counts, which can be an array or pointer type; this applies recursively to nested type arguments.
 + If the method returns `true`:
   * If both `DeclaringTypeParameterIndex` and `MethodTypeParameterIndex` are less than zero, then these values should be ignored, and `NamespaceQualifiedName`, `Identifier` and `Parameters` contain valid values.
   * If `DeclaringTypeParameterIndex` is greater than or equal to zero it corresponds to the type parameter index of the declaring type. It is less than `declaringTypeGenericParameterCount`, and `MethodTypeParameterIndex` is less than zero.
@@ -316,6 +356,44 @@ Conversely, if `TryParseParameterType` returns `true` for a string and given val
 + If both `DeclaringTypeParameterIndex` and `MethodTypeParameterIndex` are less than zero, the tuple can start with `-1`, the values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, followed by values from `NamespaceQualifiedName`, `Identifier` and `Parameters`.
 + If `DeclaringTypeParameterIndex` is greater than or equal to zero, the tuple can start with its value, followed by the value of `declaringTypeGenericParameterCount`, followed by `0` and empty values for `NamespaceQualifiedName`, `Identifier` and `Parameters`.
 + If `MethodTypeParameterIndex` is greater than or equal to zero, the tuple can start with its value, followed by `0`, then the value of `methodGenericParameterCount`, and finally by empty values for `NamespaceQualifiedName`, `Identifier` and `Parameters`.
+
+Array and pointer types can be generated or parsed using the methods below. Each of these methods handles only the last suffix of a parameter type: the element type it takes or returns is a parameter type that can have suffixes of its own.
+
+`string ToArrayParameterType(string elementType, int rank, int declaringTypeGenericParameterCount, int methodGenericParameterCount)` returns an array type from the type of its elements and its number of dimensions.
++ `elementType` must not be `null`, otherwise the method throws `ArgumentNullException`.
++ `rank` must be greater than or equal to one, and less than or equal to the maximum rank, otherwise the method throws `ArgumentOutOfRangeException`. See the [Array Rank Limit](#array-rank-limit) section.
++ `declaringTypeGenericParameterCount` and `methodGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
++ `elementType` must be a valid parameter type for the values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, otherwise the method throws `ArgumentException`.
++ The nesting depth of the resulting parameter type must not exceed `MaxNestingDepth`, otherwise the method throws `ArgumentException`. See the [Nesting Depth Limit](#nesting-depth-limit) section.
++ The array type is `elementType` followed by `[]` if `rank` is one. Otherwise, it is `elementType` followed by a left square bracket, `rank` occurrences of `0:` separated by commas, and a right square bracket.
+
+`string ToArrayParameterType((string ElementType, int Rank) parts, int declaringTypeGenericParameterCount, int methodGenericParameterCount)` is a shortcut to the method above that returns the same result after deconstructing `parts`.
+
+`bool TryParseArrayParameterType(string parameterType, int declaringTypeGenericParameterCount, int methodGenericParameterCount, out (string ElementType, int Rank) parts)` gets the type of the elements and the number of dimensions from an array type.
++ `parameterType` must not be `null`, otherwise the method throws `ArgumentNullException`.
++ `declaringTypeGenericParameterCount` and `methodGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
++ The method returns `false` if the string is not a valid parameter type for the values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, or if it is not an array type, otherwise it returns `true` and fills `parts` with the parsed values.
++ If the method returns `true`, `ElementType` is the string without its last suffix, and `Rank` is one for the suffix `[]`, or the number of occurrences of `0:` in the suffix otherwise.
+
+`string ToPointerParameterType(string elementType, int declaringTypeGenericParameterCount, int methodGenericParameterCount)` returns a pointer type from the type it points to.
++ `elementType` must not be `null`, otherwise the method throws `ArgumentNullException`.
++ `declaringTypeGenericParameterCount` and `methodGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
++ `elementType` must be a valid parameter type for the values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, otherwise the method throws `ArgumentException`.
++ The nesting depth of the resulting parameter type must not exceed `MaxNestingDepth`, otherwise the method throws `ArgumentException`. See the [Nesting Depth Limit](#nesting-depth-limit) section.
++ The pointer type is `elementType` followed by an asterisk.
+
+`bool TryParsePointerParameterType(string parameterType, int declaringTypeGenericParameterCount, int methodGenericParameterCount, out string elementType)` gets the type that a pointer type points to.
++ `parameterType` must not be `null`, otherwise the method throws `ArgumentNullException`.
++ `declaringTypeGenericParameterCount` and `methodGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
++ The method returns `false` if the string is not a valid parameter type for the values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, or if it is not a pointer type, otherwise it returns `true` and sets `elementType` to the string without its final asterisk.
+
+Note: the data model does not check whether a type can be the target of a pointer, such as an unmanaged type in C#. Neither do these methods: for instance, `System.String*` is a valid pointer type.
+
+Example: for the C# type `int[][,]`, written `System.Int32[0:,0:][]`, `TryParseArrayParameterType` returns `System.Int32[0:,0:]` as `ElementType` and one as `Rank`. Called on `System.Int32[0:,0:]`, it returns `System.Int32` as `ElementType` and two as `Rank`. For the C# type `int*[]`, written `System.Int32*[]`, `TryParseArrayParameterType` returns `System.Int32*` as `ElementType`, and `TryParsePointerParameterType` called on `System.Int32*` returns `System.Int32`.
+
+Methods `ToArrayParameterType` (the tuple version) and `TryParseArrayParameterType` are inverses of each other, and so are methods `ToPointerParameterType` and `TryParsePointerParameterType`:
++ If the method whose name begins with `To` returns a string for given arguments, the corresponding method whose name begins with `TryParse`, called with that string and the same values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, returns `true` and the original element type and, for an array, rank.
++ If the method whose name begins with `TryParse` returns `true` for a string and given values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, the corresponding method whose name begins with `To`, called with the parsed values and the same counts, returns the original string.
 
 ### Full Method Signature
 
@@ -358,27 +436,40 @@ Methods `ToFullMethodSignature` and `TryParseFullMethodSignature` are inverses o
 
 ### Nesting Depth Limit
 
-Parameter types can be nested: a type argument is itself a parameter type, and can have its own type arguments. Since a string can come from input that the caller does not control, such as a file provided by a user, the nesting depth accepted by the string format helper must be limited. This bounds the recursion depth needed to validate a string, whatever its content, and so prevents a stack overflow.
+Parameter types can be nested: a type argument is itself a parameter type, and can have its own type arguments, and the element type of an array or pointer type is itself a parameter type, which can have its own suffixes. Since a string can come from input that the caller does not control, such as a file provided by a user, the nesting depth accepted by the string format helper must be limited. This bounds the recursion depth needed to validate a string, whatever its content, and so prevents a stack overflow.
 
 The nesting depth of a parameter type is defined as follows:
-+ A parameter type that refers to a type parameter, or that has no type arguments, has a nesting depth of zero.
-+ A parameter type with type arguments has a nesting depth of one plus the greatest nesting depth of its type arguments.
++ A parameter type without suffix that refers to a type parameter, or that has no type arguments, has a nesting depth of zero.
++ A parameter type without suffix that has type arguments has a nesting depth of one plus the greatest nesting depth of its type arguments.
++ An array or pointer type has a nesting depth of one plus the nesting depth of its element type. As a result, each suffix adds one level, whatever the rank of an array.
 
-For example, `System.String` and `` `0 `` have a nesting depth of zero, `System.Collections.Generic.List{System.String}` has a nesting depth of one, and ``System.Collections.Generic.List{System.Collections.Generic.List{`0}}`` has a nesting depth of two.
+For example, `System.String` and `` `0 `` have a nesting depth of zero, `System.Collections.Generic.List{System.String}` and `System.Int32[0:,0:]` have a nesting depth of one, ``System.Collections.Generic.List{System.Collections.Generic.List{`0}}`` and `System.Int32*[]` have a nesting depth of two, and `System.Collections.Generic.List{System.Int32[]}[]` has a nesting depth of three.
 
 `int MaxNestingDepth` is a static property of the `StringFormatHelper` class that returns the greatest nesting depth accepted. Its value is `64`. Clients can read this property but cannot change it.
 
 A parameter type whose nesting depth is greater than `MaxNestingDepth` is not valid (a nesting depth equal to `MaxNestingDepth` is accepted), even though it follows the format described in the data model specification. As a consequence:
-+ `TryParseParameterType` returns `false` for such a parameter type.
-+ `TryParseMethodSignature` and `TryParseFullMethodSignature` return `false` for a string that contains such a parameter type. The parentheses of a method signature do not count as a nesting level: the limit applies to each parameter type separately.
-+ `ToParameterType` and `ToMethodSignature` throw `ArgumentException` if one of the elements of `parameters` is such a parameter type, as for any other invalid element.
-+ `ToParameterType` throws `ArgumentException` if the parameter type it would return is such a parameter type. This happens when one of the elements of `parameters` has a nesting depth equal to `MaxNestingDepth`: the element is valid, but the result has one more level.
++ `TryParseParameterType`, `TryParseArrayParameterType` and `TryParsePointerParameterType` return `false` for such a parameter type.
++ `TryParseParameter` returns `false` for a parameter that contains such a parameter type. The at sign of a parameter passed by reference does not count as a nesting level.
++ `TryParseMethodSignature` and `TryParseFullMethodSignature` return `false` for a string that contains such a parameter type. The parentheses of a method signature do not count as a nesting level: the limit applies to each parameter separately.
++ `ToParameterType` and `ToMethodSignature` throw `ArgumentException` if one of the elements of `parameters` is or contains such a parameter type, as for any other invalid element. `ToParameter`, `ToArrayParameterType` and `ToPointerParameterType` throw `ArgumentException` if their parameter type argument is such a parameter type.
++ `ToParameterType`, `ToArrayParameterType` and `ToPointerParameterType` throw `ArgumentException` if the parameter type they would return is such a parameter type. This happens when one of the elements of `parameters`, or the element type, has a nesting depth equal to `MaxNestingDepth`: it is valid, but the result has one more level.
 + `ToFullMethodSignature` throws `ArgumentException` if the `Signature` member of `fullMethodName` contains such a parameter type, since `IsValid` returns `false`.
 + All extension properties and methods that validate a method signature consider it invalid.
 
 Methods that build a string and methods that parse it remain inverses of each other, since they apply the same limit.
 
 Note: `MaxNestingDepth` is a property and not a constant so that a future version of the extensions can change its value without requiring clients to be compiled again.
+
+### Array Rank Limit
+
+The data model does not limit the number of dimensions of a multidimensional array. The string format helper applies the same limit as .NET: the maximum rank is `32`. This value is a constant of the implementation, not exposed to clients.
+
+An array type whose rank is greater than the maximum rank is not valid (a rank equal to the maximum rank is accepted), even though it follows the format described in the data model specification. As with the nesting depth limit, this applies wherever such an array type appears, including in a type argument or in the element type of another array or pointer type. As a consequence:
++ `TryParseParameterType`, `TryParseArrayParameterType`, `TryParsePointerParameterType` and `TryParseParameter` return `false` for a string that contains such an array type.
++ `TryParseMethodSignature` and `TryParseFullMethodSignature` return `false` for a string that contains such an array type.
++ `ToArrayParameterType` throws `ArgumentOutOfRangeException` if `rank` is greater than the maximum rank.
++ The methods whose name begins with `To` throw `ArgumentException` if one of their parameter type or parameter arguments contains such an array type, as for any other invalid argument.
++ All extension properties and methods that validate a method signature consider it invalid.
 
 ### Declaring Type Signature
 

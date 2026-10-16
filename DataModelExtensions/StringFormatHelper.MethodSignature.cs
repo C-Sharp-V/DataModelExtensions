@@ -13,14 +13,14 @@ public static partial class StringFormatHelper
     private const char ParametersEnd = ')';
 
     /// <summary>
-    /// Returns a method signature built from an identifier, a number of type parameters and parameter types.
+    /// Returns a method signature built from an identifier, a number of type parameters and parameters.
     /// </summary>
     /// <param name="identifier">The identifier, or <c>#ctor</c> for a constructor.</param>
     /// <param name="methodGenericParameterCount">The number of type parameters of the method.</param>
-    /// <param name="parameters">The parameter types.</param>
+    /// <param name="parameters">The parameters.</param>
     /// <param name="declaringTypeGenericParameterCount">The number of type parameters of the declaring type.</param>
     /// <exception cref="ArgumentNullException"><paramref name="identifier"/> or <paramref name="parameters"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="identifier"/> is neither a valid identifier nor <c>#ctor</c>, <paramref name="identifier"/> is <c>#ctor</c> and <paramref name="methodGenericParameterCount"/> is greater than zero, or <paramref name="parameters"/> contains a <see langword="null"/> element or a string that is not a valid parameter type.</exception>
+    /// <exception cref="ArgumentException"><paramref name="identifier"/> is neither a valid identifier nor <c>#ctor</c>, <paramref name="identifier"/> is <c>#ctor</c> and <paramref name="methodGenericParameterCount"/> is greater than zero, or <paramref name="parameters"/> contains a <see langword="null"/> element or a string that is not a valid parameter.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="methodGenericParameterCount"/> or <paramref name="declaringTypeGenericParameterCount"/> is negative.</exception>
     public static string ToMethodSignature(string identifier,
                                            int methodGenericParameterCount,
@@ -38,7 +38,7 @@ public static partial class StringFormatHelper
 
         List<string> ParameterList = [.. parameters];
         ThrowIfContainsNull(ParameterList, nameof(parameters));
-        ThrowIfInvalidParameterTypeList(ParameterList, declaringTypeGenericParameterCount, methodGenericParameterCount, nameof(parameters));
+        ThrowIfInvalidParameterList(ParameterList, declaringTypeGenericParameterCount, methodGenericParameterCount, nameof(parameters));
 
         string TypeParameters = methodGenericParameterCount > 0 ? $"{DoubleBacktick}{methodGenericParameterCount}" : string.Empty;
         string Parameters = ParameterList.Count > 0 ? $"{ParametersStart}{string.Join(ListSeparator, ParameterList)}{ParametersEnd}" : string.Empty;
@@ -47,23 +47,23 @@ public static partial class StringFormatHelper
     }
 
     /// <summary>
-    /// Returns a method signature built from an identifier, a number of type parameters and parameter types.
+    /// Returns a method signature built from an identifier, a number of type parameters and parameters.
     /// </summary>
-    /// <param name="parts">The identifier, the number of type parameters of the method and the parameter types.</param>
+    /// <param name="parts">The identifier, the number of type parameters of the method and the parameters.</param>
     /// <param name="declaringTypeGenericParameterCount">The number of type parameters of the declaring type.</param>
-    /// <exception cref="ArgumentNullException">The identifier or the parameter types in <paramref name="parts"/> are <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">The identifier in <paramref name="parts"/> is neither a valid identifier nor <c>#ctor</c>, it is <c>#ctor</c> and the number of type parameters in <paramref name="parts"/> is greater than zero, or the parameter types in <paramref name="parts"/> contain a <see langword="null"/> element or a string that is not a valid parameter type.</exception>
+    /// <exception cref="ArgumentNullException">The identifier or the parameters in <paramref name="parts"/> are <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The identifier in <paramref name="parts"/> is neither a valid identifier nor <c>#ctor</c>, it is <c>#ctor</c> and the number of type parameters in <paramref name="parts"/> is greater than zero, or the parameters in <paramref name="parts"/> contain a <see langword="null"/> element or a string that is not a valid parameter.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The number of type parameters in <paramref name="parts"/>, or <paramref name="declaringTypeGenericParameterCount"/>, is negative.</exception>
     public static string ToMethodSignature((string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters) parts,
                                            int declaringTypeGenericParameterCount)
         => ToMethodSignature(parts.Identifier, parts.MethodGenericParameterCount, parts.Parameters, declaringTypeGenericParameterCount);
 
     /// <summary>
-    /// Gets the identifier, the number of type parameters and the parameter types of a method signature.
+    /// Gets the identifier, the number of type parameters and the parameters of a method signature.
     /// </summary>
     /// <param name="methodSignature">The method signature.</param>
     /// <param name="declaringTypeGenericParameterCount">The number of type parameters of the declaring type.</param>
-    /// <param name="parts">The identifier, the number of type parameters of the method and the parameter types upon return.</param>
+    /// <param name="parts">The identifier, the number of type parameters of the method and the parameters upon return.</param>
     /// <returns><see langword="true"/> if <paramref name="methodSignature"/> is valid; otherwise, <see langword="false"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="methodSignature"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="declaringTypeGenericParameterCount"/> is negative.</exception>
@@ -82,7 +82,7 @@ public static partial class StringFormatHelper
             return false;
         }
 
-        if (!IsValidParameterTypeList(ParameterList, declaringTypeGenericParameterCount, MethodGenericParameterCount))
+        if (!IsValidParameterList(ParameterList, declaringTypeGenericParameterCount, MethodGenericParameterCount))
         {
             parts = (string.Empty, 0, []);
             return false;

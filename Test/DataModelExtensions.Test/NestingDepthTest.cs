@@ -20,6 +20,9 @@ internal class NestingDepthTest
     private const string WideDepth2 = $"System.Tuple{{{Depth1},{Depth0},{Depth1}}}";
     private const string WideDepth3First = $"System.Tuple{{{Depth2},{Depth0}}}";
     private const string WideDepth3Last = $"System.Tuple{{{Depth0},{Depth2}}}";
+    private const string ArrayDepth1 = "System.Int32[]";
+    private const string ArrayDepth2 = $"{ArrayDepth1}[0:,0:]";
+    private const string ArrayDepth3 = $"{ArrayDepth2}[]";
     private const string SignatureAtLimit = $"Parse({Depth2})";
     private const string SignatureOverLimit = $"Parse({Depth3})";
     private const string FullSignaturePrefix = $"{Sample.Namespace}.{Sample.TypeName}.";
@@ -51,6 +54,91 @@ internal class NestingDepthTest
     [TestCase(WideDepth3Last, ExpectedResult = false)]
     public bool TestTryParseParameterType(string parameterType)
         => StringFormatHelper.TryParseParameterType(parameterType, declaringTypeGenericParameterCount: 1, methodGenericParameterCount: 0, out _);
+
+    [TestCase(ArrayDepth1, ExpectedResult = true)]
+    [TestCase(ArrayDepth2, ExpectedResult = true)]
+    [TestCase("System.Int32[0:,0:,0:][0:,0:]", ExpectedResult = true)]
+    [TestCase("System.Int32**", ExpectedResult = true)]
+    [TestCase("System.Int32*[]", ExpectedResult = true)]
+    [TestCase("`0[][]", ExpectedResult = true)]
+    [TestCase($"System.Collections.Generic.List{{{ArrayDepth1}}}", ExpectedResult = true)]
+    [TestCase($"{Depth1}[]", ExpectedResult = true)]
+    [TestCase(ArrayDepth3, ExpectedResult = false)]
+    [TestCase("System.Int32***", ExpectedResult = false)]
+    [TestCase("System.Int32*[]*", ExpectedResult = false)]
+    [TestCase($"System.Collections.Generic.List{{{ArrayDepth2}}}", ExpectedResult = false)]
+    [TestCase($"System.Collections.Generic.List{{{ArrayDepth1}}}[]", ExpectedResult = false)]
+    [TestCase($"{Depth2}[]", ExpectedResult = false)]
+    [TestCase($"{Depth1}[]*", ExpectedResult = false)]
+    public bool TestTryParseSuffixedParameter(string parameterType)
+        => StringFormatHelper.TryParseParameter(parameterType, declaringTypeGenericParameterCount: 1, methodGenericParameterCount: 0, out _);
+
+    [Test]
+    public void TestByReferenceDoesNotCount()
+    {
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(StringFormatHelper.TryParseParameter($"{ArrayDepth2}@", declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0, out _), Is.True);
+        Assert.That(StringFormatHelper.TryParseParameter($"{ArrayDepth3}@", declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0, out _), Is.False);
+        Assert.That(StringFormatHelper.ToParameter(ArrayDepth2, isByReference: true, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+                    Is.EqualTo($"{ArrayDepth2}@"));
+        Assert.That(() => StringFormatHelper.ToParameter(ArrayDepth3, isByReference: true, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+                    Throws.TypeOf<ArgumentException>());
+    }
+
+    [Test]
+    public void TestTryParseSuffixOverLimit()
+    {
+        bool IsArrayValid = StringFormatHelper.TryParseArrayParameterType(ArrayDepth3,
+                                                                          declaringTypeGenericParameterCount: 0,
+                                                                          methodGenericParameterCount: 0,
+                                                                          out (string ElementType, int Rank) ArrayParts);
+        bool IsPointerValid = StringFormatHelper.TryParsePointerParameterType("System.Int32***",
+                                                                              declaringTypeGenericParameterCount: 0,
+                                                                              methodGenericParameterCount: 0,
+                                                                              out string PointerElementType);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsArrayValid, Is.False);
+        Assert.That(ArrayParts.ElementType, Is.Empty);
+        Assert.That(ArrayParts.Rank, Is.Zero);
+        Assert.That(IsPointerValid, Is.False);
+        Assert.That(PointerElementType, Is.Empty);
+    }
+
+    [Test]
+    public void TestToSuffixAtLimit()
+    {
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(StringFormatHelper.ToArrayParameterType(ArrayDepth1, rank: 2, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Is.EqualTo(ArrayDepth2));
+        Assert.That(StringFormatHelper.ToPointerParameterType(ArrayDepth1, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Is.EqualTo($"{ArrayDepth1}*"));
+    }
+
+    [TestCase(ArrayDepth2)]
+    [TestCase(ArrayDepth3)]
+    [TestCase(Depth2)]
+    public void TestToSuffixOverLimit(string elementType)
+    {
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(() => StringFormatHelper.ToArrayParameterType(elementType, rank: 1, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+                    Throws.ArgumentException.With.Message.EqualTo($"'{elementType}' is not a valid parameter type, or is nested too deeply. (Parameter 'elementType')"));
+        Assert.That(() => StringFormatHelper.ToPointerParameterType(elementType, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+                    Throws.ArgumentException.With.Message.EqualTo($"'{elementType}' is not a valid parameter type, or is nested too deeply. (Parameter 'elementType')"));
+    }
+
+    [Test]
+    public void TestToParameterTypeWithSuffixedTypeArgumentOverLimit()
+        => Assert.That(() => StringFormatHelper.ToParameterType(Sample.GenericNamespace,
+                                                                ListIdentifier,
+                                                                [ArrayDepth2],
+                                                                declaringTypeGenericParameterCount: 0,
+                                                                methodGenericParameterCount: 0),
+                       Throws.TypeOf<ArgumentException>());
+
+    [TestCase($"Fill({ArrayDepth2}@)", ExpectedResult = true)]
+    [TestCase($"Fill({ArrayDepth3})", ExpectedResult = false)]
+    [TestCase($"Fill({Depth0},{ArrayDepth3}@)", ExpectedResult = false)]
+    public bool TestTryParseSuffixedMethodSignature(string methodSignature)
+        => StringFormatHelper.TryParseMethodSignature(methodSignature, declaringTypeGenericParameterCount: 0, out _);
 
     [Test]
     public void TestTryParseParameterTypeOverLimitParts()
