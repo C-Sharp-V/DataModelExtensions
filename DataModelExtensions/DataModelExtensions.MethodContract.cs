@@ -23,9 +23,12 @@ public static partial class DataModelExtensions
 
         /// <summary>
         /// Gets a value indicating whether the <see cref="MethodContract.InheritDoc"/> member is valid.
+        /// The member is valid if it is <see langword="null"/>, equal to <see cref="FullMethodName.Empty"/>, or a valid <see cref="FullMethodName"/> object.
         /// </summary>
         public bool IsInheritDocValid
-            => methodContract.InheritDoc is null || methodContract.InheritDoc.IsValid;
+            => methodContract.InheritDoc is null ||
+               methodContract.InheritDoc == FullMethodName.Empty ||
+               methodContract.InheritDoc.IsValid;
 
         /// <summary>
         /// Gets a value indicating whether the <see cref="MethodContract.Preconditions"/> member is valid.

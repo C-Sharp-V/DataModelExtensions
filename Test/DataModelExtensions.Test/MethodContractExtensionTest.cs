@@ -1,6 +1,7 @@
 namespace CSharpV.Models.Test;
 
 using System;
+using System.Text.Json;
 using NUnit.Framework;
 
 [TestFixture]
@@ -54,6 +55,46 @@ internal class MethodContractExtensionTest
         MethodContract Instance = Sample.CreateInheritingMethodContract() with { InheritDoc = new FullMethodName(@namespace, typeName, signature) };
 
         return Instance.IsInheritDocValid;
+    }
+
+    [Test]
+    public void TestIsInheritDocValidEmpty()
+    {
+        MethodContract Instance = Sample.CreateInheritingMethodContract() with { InheritDoc = FullMethodName.Empty };
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(FullMethodName.Empty.IsValid, Is.False);
+        Assert.That(Instance.IsInheritDocValid, Is.True);
+    }
+
+    [Test]
+    public void TestIsInheritDocValidEmptyFromJson()
+    {
+        const string EmptyObject = "{}";
+
+        FullMethodName? Deserialized = JsonSerializer.Deserialize(EmptyObject, DataModelJsonContext.Default.FullMethodName);
+
+        Assert.That(Deserialized, Is.Not.Null);
+
+        MethodContract Instance = Sample.CreateInheritingMethodContract() with { InheritDoc = Deserialized };
+
+        Assert.That(Instance.IsInheritDocValid, Is.True);
+    }
+
+    [Test]
+    public void TestIsInheritDocValidPartlyEmpty()
+    {
+        MethodContract Inheriting = Sample.CreateInheritingMethodContract();
+        MethodContract EmptyNamespace = Inheriting with { InheritDoc = new FullMethodName(string.Empty, Sample.TypeName, Sample.MethodSignature) };
+        MethodContract EmptyTypeName = Inheriting with { InheritDoc = new FullMethodName(Sample.Namespace, string.Empty, Sample.MethodSignature) };
+        MethodContract EmptySignature = Inheriting with { InheritDoc = new FullMethodName(Sample.Namespace, Sample.TypeName, string.Empty) };
+        MethodContract OnlySignature = Inheriting with { InheritDoc = new FullMethodName(string.Empty, string.Empty, Sample.MethodSignature) };
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(EmptyNamespace.IsInheritDocValid, Is.False);
+        Assert.That(EmptyTypeName.IsInheritDocValid, Is.False);
+        Assert.That(EmptySignature.IsInheritDocValid, Is.False);
+        Assert.That(OnlySignature.IsInheritDocValid, Is.False);
     }
 
     [Test]
@@ -180,6 +221,23 @@ internal class MethodContractExtensionTest
         Assert.That(WithPostconditions.IsPostconditionsValid, Is.True);
         Assert.That(WithPostconditions.IsValid, Is.False);
         Assert.That(WithExceptions.IsExceptionsValid, Is.True);
+        Assert.That(WithExceptions.IsValid, Is.False);
+        Assert.That(WithNoThrow.IsValid, Is.False);
+    }
+
+    [Test]
+    public void TestIsValidEmptyInheritDoc()
+    {
+        MethodContract Inheriting = Sample.CreateInheritingMethodContract() with { InheritDoc = FullMethodName.Empty };
+        MethodContract WithPreconditions = Inheriting with { Preconditions = [Sample.CreatePrecondition()] };
+        MethodContract WithPostconditions = Inheriting with { Postconditions = [Sample.CreatePostcondition()] };
+        MethodContract WithExceptions = Inheriting with { Exceptions = [Sample.CreateFullTypeName()] };
+        MethodContract WithNoThrow = Inheriting with { NoThrow = true };
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Inheriting.IsValid, Is.True);
+        Assert.That(WithPreconditions.IsValid, Is.False);
+        Assert.That(WithPostconditions.IsValid, Is.False);
         Assert.That(WithExceptions.IsValid, Is.False);
         Assert.That(WithNoThrow.IsValid, Is.False);
     }

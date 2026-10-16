@@ -42,7 +42,9 @@ To implement these extensions, refer to the data model specification document, w
 
 ### Versioning
 
-This is the specification of version 1.1 of the data model extensions. It references version 1.0 of the [data model][data-model-spec].
+This is the specification of version 1.2 of the data model extensions. It references version 1.1 of the [data model][data-model-spec].
+
+Version 1.2 extends `MethodContract.IsInheritDocValid`, which now also accepts `FullMethodName.Empty` as the value of `InheritDoc` (see the [`MethodContract` Extension](#methodcontract-extension) section). Objects that were valid in version 1.1 are still valid.
 
 The version number of this specification isn't tied to the version number of the data model. If the data model changes, but the result is not observable as a change in extensions, the version number of the data model extensions stays the same. Updating the referenced version alone does not change the version of this specification.
 
@@ -112,7 +114,9 @@ Note: a method signature cannot be validated in isolation because it may refer t
 + `IsSignatureValidForDeclaringType` does not test `declaringTypeGenericParameterCount` itself: if it is less than zero, `TryParseMethodSignature` throws `ArgumentOutOfRangeException`.
 + `IsValidForDeclaringType` performs other checks and may not reach that call, so it tests `declaringTypeGenericParameterCount` first and throws `ArgumentOutOfRangeException` if it is less than zero.
 
-Note: `IsInheritDocValid` returns `true` if `InheritDoc` is `null`. If it is not `null`, it only checks whether its content, a `FullMethodName` object, is valid. Checking whether it matches an existing method requires knowledge of other `AssemblyContract` objects, which is outside the scope of these extensions.
+Note: `IsInheritDocValid` returns `true` if `InheritDoc` is `null`, or if it is equal to `FullMethodName.Empty` (its `Namespace`, `TypeName` and `Signature` members are all the empty string), the value that represents an empty `<inheritdoc/>` element. Otherwise, it only checks whether its content, a `FullMethodName` object, is valid. As a result, `IsInheritDocValid` returns `true` for `FullMethodName.Empty` even though `IsValid` returns `false` for this object, and returns `false` for any other `FullMethodName` object with an empty member. Checking whether `InheritDoc` matches an existing method, or finding the method that an empty `<inheritdoc/>` element refers to, requires knowledge of other `AssemblyContract` objects, which is outside the scope of these extensions.
+
+Note: `FullMethodName.Empty` is not `null`, so when `InheritDoc` is equal to it, `IsValid` applies the same consistency checks as for any other inherited documentation.
 
 Note: since there is no requirement on the content of the `NoThrow` member, there is no associated validation property. `IsValid` checks that `NoThrow` and other members are consistent, though.
 
