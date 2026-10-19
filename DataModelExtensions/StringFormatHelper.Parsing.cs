@@ -31,29 +31,33 @@ public static partial class StringFormatHelper
         return false;
     }
 
-    private static bool TrySplitNamespace(string text, out string namespaceQualifiedName, out string name)
+    // A doc ID does not tell a containing type that declares no type parameters from a namespace, so the name starts at the first part that has the marker, or is the last part.
+    private static bool TrySplitNamespace(string text, char marker, out string namespaceQualifiedName, out string name)
     {
-        int SeparatorIndex = text.LastIndexOf(Separator);
+        int MarkerIndex = text.IndexOf(marker, StringComparison.Ordinal);
+        string Head = HasIndex(MarkerIndex) ? text[..MarkerIndex] : text;
+        int SeparatorIndex = Head.LastIndexOf(Separator);
 
-        // Stryker disable once Equality : an index of zero leaves an empty identifier, which is rejected either way.
-        if (SeparatorIndex >= 0 && TryParseNamespaceQualifiedName(text[..SeparatorIndex], out _))
+        if (HasIndex(SeparatorIndex) && TryParseNamespaceQualifiedName(text[..SeparatorIndex], out _))
         {
             namespaceQualifiedName = text[..SeparatorIndex];
             name = text[(SeparatorIndex + 1)..];
             return true;
         }
 
+        // Stryker disable String,Boolean : the outputs are not read when the method returns false, and returning true with empty outputs is rejected later.
         namespaceQualifiedName = string.Empty;
-        name = text;
+        name = string.Empty;
         return false;
+
+        // Stryker restore String,Boolean
     }
 
     private static void SplitArguments(string text, char start, char end, out string head, out List<string> argumentList)
     {
         int StartIndex = text.IndexOf(start, StringComparison.Ordinal);
 
-        // Stryker disable once Equality : an index of zero leaves an empty list, which is rejected either way.
-        if (StartIndex < 0)
+        if (!HasIndex(StartIndex))
         {
             head = text;
             argumentList = [];
@@ -61,7 +65,7 @@ public static partial class StringFormatHelper
         else if (text[^1] == end)
         {
             head = text[..StartIndex];
-            argumentList = SplitList(text[(StartIndex + 1)..^1]);
+            argumentList = SplitList(text[(StartIndex + 1)..^1], ListSeparator);
         }
         else
         {
@@ -71,7 +75,7 @@ public static partial class StringFormatHelper
     }
 
     // Separators inside type arguments or array suffixes belong to a nested list or to the bounds of an array. Items are not validated here: each one is parsed by the caller, and this rejects any item with unbalanced brackets.
-    private static List<string> SplitList(string list)
+    private static List<string> SplitList(string list, char separator)
     {
         List<string> ItemList = [];
         int Depth = 0;
@@ -89,7 +93,7 @@ public static partial class StringFormatHelper
             {
                 Depth--;
             }
-            else if (Character == ListSeparator && Depth == 0)
+            else if (Character == separator && Depth == 0)
             {
                 ItemList.Add(list[ItemStart..i]);
                 ItemStart = i + 1;
@@ -130,4 +134,8 @@ public static partial class StringFormatHelper
         if (!IsValidParameterList(parameterList, declaringTypeGenericParameterCount, methodGenericParameterCount))
             throw new ArgumentException($"'{string.Join(ListSeparator, parameterList)}' contains an invalid parameter.", parameterName);
     }
+
+    // Stryker disable once Equality : an index of zero leaves an empty string, which is rejected later.
+    private static bool HasIndex(int index)
+        => index >= 0;
 }

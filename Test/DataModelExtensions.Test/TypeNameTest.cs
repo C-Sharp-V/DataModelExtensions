@@ -1,24 +1,23 @@
 namespace CSharpV.Models.Test;
 
 using System;
+using System.Collections.Generic;
 using NUnit.Framework;
 
 [TestFixture]
 internal class TypeNameTest
 {
-    [TestCase("Int32", 0, ExpectedResult = "Int32")]
-    [TestCase("List", 1, ExpectedResult = "List`1")]
-    [TestCase("Dictionary", 2, ExpectedResult = "Dictionary`2")]
-    [TestCase("Tuple", 12, ExpectedResult = "Tuple`12")]
-    [TestCase("class", 0, ExpectedResult = "class")]
-    public string TestTo(string identifier, int genericParameterCount)
-        => StringFormatHelper.ToTypeName(identifier, genericParameterCount);
-
-    [TestCase("Int32", 0, ExpectedResult = "Int32")]
-    [TestCase("List", 1, ExpectedResult = "List`1")]
-    [TestCase("Dictionary", 2, ExpectedResult = "Dictionary`2")]
-    public string TestToFromTuple(string identifier, int genericParameterCount)
-        => StringFormatHelper.ToTypeName((identifier, genericParameterCount));
+    [TestCase(new[] { "Int32" }, new[] { 0 }, ExpectedResult = "Int32")]
+    [TestCase(new[] { "List" }, new[] { 1 }, ExpectedResult = "List`1")]
+    [TestCase(new[] { "Dictionary" }, new[] { 2 }, ExpectedResult = "Dictionary`2")]
+    [TestCase(new[] { "Tuple" }, new[] { 12 }, ExpectedResult = "Tuple`12")]
+    [TestCase(new[] { "class" }, new[] { 0 }, ExpectedResult = "class")]
+    [TestCase(new[] { "Outer", "Inner" }, new[] { 1, 1 }, ExpectedResult = "Outer`1.Inner`1")]
+    [TestCase(new[] { "Outer", "Plain" }, new[] { 2, 0 }, ExpectedResult = "Outer`2.Plain")]
+    [TestCase(new[] { "Outer", "Inner", "Deepest" }, new[] { 1, 1, 0 }, ExpectedResult = "Outer`1.Inner`1.Deepest")]
+    [TestCase(new[] { "Outer", "Plain", "Inner" }, new[] { 1, 0, 3 }, ExpectedResult = "Outer`1.Plain.Inner`3")]
+    public string TestTo(string[] identifiers, int[] genericParameterCounts)
+        => StringFormatHelper.ToTypeName(Sample.CreateSegments(identifiers, genericParameterCounts));
 
     [TestCase("1x")]
     [TestCase("a.b")]
@@ -27,15 +26,25 @@ internal class TypeNameTest
     [TestCase("List`1")]
     [TestCase("#ctor")]
     public void TestToInvalidIdentifier(string identifier)
-    {
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => StringFormatHelper.ToTypeName(identifier, genericParameterCount: 1), Throws.TypeOf<ArgumentException>());
-        Assert.That(() => StringFormatHelper.ToTypeName((identifier, 1)), Throws.TypeOf<ArgumentException>());
-    }
+        => Assert.That(() => StringFormatHelper.ToTypeName([new TypeSegment(identifier, 1)]),
+                       Throws.ArgumentException.With.Message.EqualTo($"'{identifier}' is not a valid identifier. (Parameter 'segments')"));
+
+    [TestCase("1x")]
+    [TestCase("a.b")]
+    [TestCase("List`1")]
+    public void TestToInvalidIdentifierInNestedSegment(string identifier)
+        => Assert.That(() => StringFormatHelper.ToTypeName([new TypeSegment("Outer", 1), new TypeSegment(identifier, 0)]),
+                       Throws.ArgumentException.With.Message.EqualTo($"'{identifier}' is not a valid identifier. (Parameter 'segments')"));
 
     [Test]
     public void TestToEmptyIdentifier()
-        => Assert.That(() => StringFormatHelper.ToTypeName(string.Empty, genericParameterCount: 0), Throws.TypeOf<ArgumentException>());
+    {
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(() => StringFormatHelper.ToTypeName([new TypeSegment(string.Empty, 0)]),
+                    Throws.ArgumentException.With.Message.EqualTo("'' is not a valid identifier. (Parameter 'segments')"));
+        Assert.That(() => StringFormatHelper.ToTypeName([new TypeSegment("Outer", 1), new TypeSegment(string.Empty, 0)]),
+                    Throws.ArgumentException.With.Message.EqualTo("'' is not a valid identifier. (Parameter 'segments')"));
+    }
 
     [Test]
     public void TestToNullIdentifier()
@@ -43,34 +52,84 @@ internal class TypeNameTest
         string NullIdentifier = Sample.CreateNull<string>();
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => StringFormatHelper.ToTypeName(NullIdentifier, genericParameterCount: 0),
-                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("identifier"));
-        Assert.That(() => StringFormatHelper.ToTypeName((NullIdentifier, 0)),
-                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("identifier"));
+        Assert.That(() => StringFormatHelper.ToTypeName([new TypeSegment(NullIdentifier, 0)]),
+                    Throws.ArgumentException.With.Message.EqualTo("The identifier of a type segment is null. (Parameter 'segments')"));
+        Assert.That(() => StringFormatHelper.ToTypeName([new TypeSegment("Outer", 1), new TypeSegment(NullIdentifier, 0)]),
+                    Throws.ArgumentException.With.Message.EqualTo("The identifier of a type segment is null. (Parameter 'segments')"));
+    }
+
+    [Test]
+    public void TestToNullSegments()
+    {
+        IEnumerable<TypeSegment> NullSegments = Sample.CreateNull<IEnumerable<TypeSegment>>();
+
+        Assert.That(() => StringFormatHelper.ToTypeName(NullSegments),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("segments"));
+    }
+
+    [Test]
+    public void TestToEmptySegments()
+        => Assert.That(() => StringFormatHelper.ToTypeName([]),
+                       Throws.ArgumentException.With.Message.EqualTo("A type name contains at least one type segment. (Parameter 'segments')"));
+
+    [Test]
+    public void TestToNullSegment()
+    {
+        TypeSegment NullSegment = Sample.CreateNull<TypeSegment>();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(() => StringFormatHelper.ToTypeName([NullSegment]),
+                    Throws.ArgumentException.With.Message.EqualTo("The collection contains a null element. (Parameter 'segments')"));
+        Assert.That(() => StringFormatHelper.ToTypeName([new TypeSegment("Outer", 1), NullSegment]),
+                    Throws.ArgumentException.With.Message.EqualTo("The collection contains a null element. (Parameter 'segments')"));
     }
 
     [Test]
     public void TestToNegativeCount()
     {
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => StringFormatHelper.ToTypeName("List", Sample.NegativeCount), Throws.TypeOf<ArgumentOutOfRangeException>());
-        Assert.That(() => StringFormatHelper.ToTypeName(("List", Sample.NegativeCount)), Throws.TypeOf<ArgumentOutOfRangeException>());
+        Assert.That(() => StringFormatHelper.ToTypeName([new TypeSegment("List", Sample.NegativeCount)]),
+                    Throws.ArgumentException.With.Message.EqualTo("The number of type parameters of a type segment is negative. (Parameter 'segments')"));
+        Assert.That(() => StringFormatHelper.ToTypeName([new TypeSegment("Outer", 1), new TypeSegment("List", Sample.NegativeCount)]),
+                    Throws.ArgumentException.With.Message.EqualTo("The number of type parameters of a type segment is negative. (Parameter 'segments')"));
     }
 
-    [TestCase("Int32", "Int32", 0)]
-    [TestCase("List`1", "List", 1)]
-    [TestCase("Dictionary`2", "Dictionary", 2)]
-    [TestCase("Tuple`10", "Tuple", 10)]
-    [TestCase("Tuple`2147483647", "Tuple", int.MaxValue)]
-    [TestCase("class", "class", 0)]
-    public void TestTryParse(string typeName, string identifier, int genericParameterCount)
+    [TestCase(new[] { "Outer", "Inner" }, new[] { 0, 1 })]
+    [TestCase(new[] { "Outer", "Inner" }, new[] { 0, 0 })]
+    [TestCase(new[] { "Outer", "Inner", "Deepest" }, new[] { 0, 1, 1 })]
+    public void TestToNonGenericFirstSegment(string[] identifiers, int[] genericParameterCounts)
+        => Assert.That(() => StringFormatHelper.ToTypeName(Sample.CreateSegments(identifiers, genericParameterCounts)),
+                       Throws.ArgumentException.With.Message.EqualTo("A type name with several type segments starts with a type segment that declares type parameters. (Parameter 'segments')"));
+
+    [Test]
+    public void TestToTotalCountOverflow()
+        => Assert.That(() => StringFormatHelper.ToTypeName([new TypeSegment("Outer", int.MaxValue), new TypeSegment("Inner", 1)]),
+                       Throws.ArgumentException.With.Message.EqualTo("The total number of type parameters exceeds int.MaxValue. (Parameter 'segments')"));
+
+    [Test]
+    public void TestToTotalCountMaximum()
+        => Assert.That(StringFormatHelper.ToTypeName([new TypeSegment("Outer", 1), new TypeSegment("Inner", int.MaxValue - 1)]),
+                       Is.EqualTo("Outer`1.Inner`2147483646"));
+
+    [TestCase("Int32", new[] { "Int32" }, new[] { 0 }, 0)]
+    [TestCase("List`1", new[] { "List" }, new[] { 1 }, 1)]
+    [TestCase("Dictionary`2", new[] { "Dictionary" }, new[] { 2 }, 2)]
+    [TestCase("Tuple`10", new[] { "Tuple" }, new[] { 10 }, 10)]
+    [TestCase("Tuple`2147483647", new[] { "Tuple" }, new[] { int.MaxValue }, int.MaxValue)]
+    [TestCase("class", new[] { "class" }, new[] { 0 }, 0)]
+    [TestCase("Outer`1.Inner`1", new[] { "Outer", "Inner" }, new[] { 1, 1 }, 2)]
+    [TestCase("Outer`2.Plain", new[] { "Outer", "Plain" }, new[] { 2, 0 }, 2)]
+    [TestCase("Outer`1.Inner`1.Deepest", new[] { "Outer", "Inner", "Deepest" }, new[] { 1, 1, 0 }, 2)]
+    [TestCase("Outer`1.Plain.Inner`3", new[] { "Outer", "Plain", "Inner" }, new[] { 1, 0, 3 }, 4)]
+    [TestCase("Outer`1.Inner`2147483646", new[] { "Outer", "Inner" }, new[] { 1, int.MaxValue - 1 }, int.MaxValue)]
+    public void TestTryParse(string typeName, string[] identifiers, int[] genericParameterCounts, int totalGenericParameterCount)
     {
-        bool IsValid = StringFormatHelper.TryParseTypeName(typeName, out (string Identifier, int GenericParameterCount) Parts);
+        bool IsValid = StringFormatHelper.TryParseTypeName(typeName, out (IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.True);
-        Assert.That(Parts.Identifier, Is.EqualTo(identifier));
-        Assert.That(Parts.GenericParameterCount, Is.EqualTo(genericParameterCount));
+        Assert.That(Parts.Segments, Is.EqualTo(Sample.CreateSegments(identifiers, genericParameterCounts)));
+        Assert.That(Parts.GenericParameterCount, Is.EqualTo(totalGenericParameterCount));
     }
 
     [TestCase("List`0")]
@@ -91,24 +150,38 @@ internal class TypeNameTest
     [TestCase("@List")]
     [TestCase("#ctor")]
     [TestCase("List{System.Int32}")]
+    [TestCase("Outer.Inner`1")]
+    [TestCase("Outer.Inner")]
+    [TestCase("Outer`1.")]
+    [TestCase(".Inner`1")]
+    [TestCase("Outer`1..Inner")]
+    [TestCase("Outer`1.Inner`0")]
+    [TestCase("Outer`1.Inner`01")]
+    [TestCase("Outer`1.1Inner")]
+    [TestCase("Outer`1.Inner`1 ")]
+    [TestCase("Outer`1 .Inner")]
+    [TestCase("Outer`1.Inner{System.Int32}")]
+    [TestCase("Outer`1.#ctor")]
+    [TestCase("Outer`2147483647.Inner`1")]
+    [TestCase("Outer`1.Inner`2147483647")]
     public void TestTryParseInvalid(string typeName)
     {
-        bool IsValid = StringFormatHelper.TryParseTypeName(typeName, out (string Identifier, int GenericParameterCount) Parts);
+        bool IsValid = StringFormatHelper.TryParseTypeName(typeName, out (IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.False);
-        Assert.That(Parts.Identifier, Is.Empty);
+        Assert.That(Parts.Segments, Is.Empty);
         Assert.That(Parts.GenericParameterCount, Is.Zero);
     }
 
     [Test]
     public void TestTryParseEmpty()
     {
-        bool IsValid = StringFormatHelper.TryParseTypeName(string.Empty, out (string Identifier, int GenericParameterCount) Parts);
+        bool IsValid = StringFormatHelper.TryParseTypeName(string.Empty, out (IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.False);
-        Assert.That(Parts.Identifier, Is.Empty);
+        Assert.That(Parts.Segments, Is.Empty);
         Assert.That(Parts.GenericParameterCount, Is.Zero);
     }
 
@@ -125,11 +198,11 @@ internal class TypeNameTest
         const char ArabicIndicDigitOne = (char)0x0661;
         string TypeName = $"List`{ArabicIndicDigitOne}";
 
-        bool IsValid = StringFormatHelper.TryParseTypeName(TypeName, out (string Identifier, int GenericParameterCount) Parts);
+        bool IsValid = StringFormatHelper.TryParseTypeName(TypeName, out (IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.False);
-        Assert.That(Parts.Identifier, Is.Empty);
+        Assert.That(Parts.Segments, Is.Empty);
         Assert.That(Parts.GenericParameterCount, Is.Zero);
     }
 
@@ -137,28 +210,33 @@ internal class TypeNameTest
     [TestCase("List`1")]
     [TestCase("Dictionary`2")]
     [TestCase("Tuple`2147483647")]
+    [TestCase("Outer`1.Inner`1")]
+    [TestCase("Outer`1.Inner`1.Deepest")]
+    [TestCase("Outer`1.Plain.Inner`3")]
     public void TestParseThenBuild(string typeName)
     {
-        bool IsValid = StringFormatHelper.TryParseTypeName(typeName, out (string Identifier, int GenericParameterCount) Parts);
+        bool IsValid = StringFormatHelper.TryParseTypeName(typeName, out (IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts);
         Assert.That(IsValid, Is.True);
 
-        string Result = StringFormatHelper.ToTypeName(Parts);
+        string Result = StringFormatHelper.ToTypeName(Parts.Segments);
 
         Assert.That(Result, Is.EqualTo(typeName));
     }
 
-    [TestCase("Int32", 0)]
-    [TestCase("List", 1)]
-    [TestCase("Dictionary", 2)]
-    public void TestBuildThenParse(string identifier, int genericParameterCount)
+    [TestCase(new[] { "Int32" }, new[] { 0 })]
+    [TestCase(new[] { "List" }, new[] { 1 })]
+    [TestCase(new[] { "Dictionary" }, new[] { 2 })]
+    [TestCase(new[] { "Outer", "Inner" }, new[] { 1, 1 })]
+    [TestCase(new[] { "Outer", "Inner", "Deepest" }, new[] { 1, 1, 0 })]
+    public void TestBuildThenParse(string[] identifiers, int[] genericParameterCounts)
     {
-        string TypeName = StringFormatHelper.ToTypeName(identifier, genericParameterCount);
+        TypeSegment[] Segments = Sample.CreateSegments(identifiers, genericParameterCounts);
+        string TypeName = StringFormatHelper.ToTypeName(Segments);
 
-        bool IsValid = StringFormatHelper.TryParseTypeName(TypeName, out (string Identifier, int GenericParameterCount) Parts);
+        bool IsValid = StringFormatHelper.TryParseTypeName(TypeName, out (IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.True);
-        Assert.That(Parts.Identifier, Is.EqualTo(identifier));
-        Assert.That(Parts.GenericParameterCount, Is.EqualTo(genericParameterCount));
+        Assert.That(Parts.Segments, Is.EqualTo(Segments));
     }
 }

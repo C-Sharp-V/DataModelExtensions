@@ -1,6 +1,7 @@
 namespace CSharpV.Models;
 
 using System;
+using System.Collections.Generic;
 
 /// <content>
 /// Contains the extension for <see cref="FullMethodName"/>.
@@ -37,7 +38,7 @@ public static partial class DataModelExtensions
         /// </summary>
         public bool IsValid
             => fullMethodName.IsNamespaceValid &&
-               StringFormatHelper.TryParseTypeName(fullMethodName.TypeName, out (string Identifier, int GenericParameterCount) Parts) &&
+               StringFormatHelper.TryParseTypeName(fullMethodName.TypeName, out (IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts) &&
                fullMethodName.IsSignatureValidForDeclaringType(Parts.GenericParameterCount);
 
         /// <summary>

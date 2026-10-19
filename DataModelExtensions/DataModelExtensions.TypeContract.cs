@@ -1,6 +1,7 @@
 namespace CSharpV.Models;
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 /// <content>
@@ -25,7 +26,7 @@ public static partial class DataModelExtensions
         /// Gets a value indicating whether the <see cref="TypeContract.Methods"/> member is valid.
         /// </summary>
         public bool IsMethodsValid
-            => (StringFormatHelper.TryParseDeclaringTypeSignature(typeContract.Signature, out (string NamespaceQualifiedName, string Identifier, int GenericParameterCount) Parts)
+            => (StringFormatHelper.TryParseDeclaringTypeSignature(typeContract.Signature, out (string NamespaceQualifiedName, IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts)
                    ? IsMethodsValidForDeclaringType(typeContract, Parts.GenericParameterCount)
                    : typeContract.Methods.All(p => p.IsValid)) &&
                HasNoDuplicateMethods(typeContract);
@@ -34,7 +35,7 @@ public static partial class DataModelExtensions
         /// Gets a value indicating whether the entire instance is valid, when the namespace that contains the type is not known.
         /// </summary>
         public bool IsValid
-            => StringFormatHelper.TryParseDeclaringTypeSignature(typeContract.Signature, out (string NamespaceQualifiedName, string Identifier, int GenericParameterCount) Parts) &&
+            => StringFormatHelper.TryParseDeclaringTypeSignature(typeContract.Signature, out (string NamespaceQualifiedName, IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts) &&
                IsMethodsValidForDeclaringType(typeContract, Parts.GenericParameterCount) &&
                HasNoDuplicateMethods(typeContract);
 
@@ -47,7 +48,7 @@ public static partial class DataModelExtensions
         {
             ArgumentNullException.ThrowIfNull(namespaceQualifiedName);
 
-            return StringFormatHelper.TryParseDeclaringTypeSignature(typeContract.Signature, out (string NamespaceQualifiedName, string Identifier, int GenericParameterCount) Parts) &&
+            return StringFormatHelper.TryParseDeclaringTypeSignature(typeContract.Signature, out (string NamespaceQualifiedName, IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts) &&
                    string.Equals(Parts.NamespaceQualifiedName, namespaceQualifiedName, StringComparison.Ordinal);
         }
 

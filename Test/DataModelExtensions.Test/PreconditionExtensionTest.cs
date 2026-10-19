@@ -30,6 +30,31 @@ internal class PreconditionExtensionTest
         return Instance.IsExceptionValid;
     }
 
+    [TestCase(ConditionSource.Manual, ExpectedResult = true)]
+    [TestCase(ConditionSource.Declared, ExpectedResult = true)]
+    [TestCase(ConditionSource.Inferred, ExpectedResult = true)]
+    [TestCase((ConditionSource)3, ExpectedResult = false)]
+    [TestCase((ConditionSource)(-1), ExpectedResult = false)]
+    [TestCase((ConditionSource)int.MaxValue, ExpectedResult = false)]
+    public bool TestIsSourceValid(ConditionSource source)
+    {
+        Precondition Instance = Sample.CreatePrecondition() with { Source = source };
+
+        return Instance.IsSourceValid;
+    }
+
+    [TestCase(ConditionSource.Manual, ExpectedResult = true)]
+    [TestCase(ConditionSource.Declared, ExpectedResult = true)]
+    [TestCase(ConditionSource.Inferred, ExpectedResult = true)]
+    [TestCase((ConditionSource)3, ExpectedResult = false)]
+    [TestCase((ConditionSource)(-1), ExpectedResult = false)]
+    public bool TestIsValidSource(ConditionSource source)
+    {
+        Precondition Instance = Sample.CreatePrecondition() with { Source = source };
+
+        return Instance.IsValid;
+    }
+
     [Test]
     public void TestIsValid()
         => Assert.That(Sample.CreatePrecondition().IsValid, Is.True);

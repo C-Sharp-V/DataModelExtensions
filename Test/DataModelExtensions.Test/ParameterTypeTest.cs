@@ -12,6 +12,7 @@ internal class ParameterTypeTest
     private const string MethodTypeParameter = "``0";
     private const string GenericType = "System.Collections.Generic.Dictionary{`0,``0}";
     private const string NestedGenericType = "System.Collections.Generic.List{`0}";
+    private const string KeyCollectionType = "System.Collections.Generic.Dictionary{`0,System.String}.KeyCollection";
 
     [Test]
     public void TestMaxNestingDepthDefault()
@@ -54,7 +55,7 @@ internal class ParameterTypeTest
     [Test]
     public void TestToNamedType()
     {
-        string Result = StringFormatHelper.ToParameterType("System", "String", [], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0);
+        string Result = StringFormatHelper.ToParameterType("System", [new ParameterTypeSegment("String", [])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0);
 
         Assert.That(Result, Is.EqualTo("System.String"));
     }
@@ -63,8 +64,7 @@ internal class ParameterTypeTest
     public void TestToGenericType()
     {
         string Result = StringFormatHelper.ToParameterType(GenericNamespace,
-                                                           "Dictionary",
-                                                           ["System.String", "System.Int32"],
+                                                           [new ParameterTypeSegment("Dictionary", ["System.String", "System.Int32"])],
                                                            declaringTypeGenericParameterCount: 0,
                                                            methodGenericParameterCount: 0);
 
@@ -75,8 +75,7 @@ internal class ParameterTypeTest
     public void TestToGenericTypeWithTypeParameters()
     {
         string Result = StringFormatHelper.ToParameterType(GenericNamespace,
-                                                           "Dictionary",
-                                                           [DeclaringTypeParameter, MethodTypeParameter],
+                                                           [new ParameterTypeSegment("Dictionary", [DeclaringTypeParameter, MethodTypeParameter])],
                                                            declaringTypeGenericParameterCount: 1,
                                                            methodGenericParameterCount: 1);
 
@@ -87,8 +86,7 @@ internal class ParameterTypeTest
     public void TestToNestedGenericType()
     {
         string Result = StringFormatHelper.ToParameterType(GenericNamespace,
-                                                           "List",
-                                                           [NestedGenericType],
+                                                           [new ParameterTypeSegment("List", [NestedGenericType])],
                                                            declaringTypeGenericParameterCount: 1,
                                                            methodGenericParameterCount: 0);
 
@@ -100,12 +98,12 @@ internal class ParameterTypeTest
     [TestCase(".System")]
     [TestCase("System.List`1")]
     public void TestToInvalidNamespace(string namespaceQualifiedName)
-        => Assert.That(() => StringFormatHelper.ToParameterType(namespaceQualifiedName, "String", [], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+        => Assert.That(() => StringFormatHelper.ToParameterType(namespaceQualifiedName, [new ParameterTypeSegment("String", [])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
                        Throws.TypeOf<ArgumentException>());
 
     [Test]
     public void TestToEmptyNamespace()
-        => Assert.That(() => StringFormatHelper.ToParameterType(string.Empty, "String", [], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+        => Assert.That(() => StringFormatHelper.ToParameterType(string.Empty, [new ParameterTypeSegment("String", [])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
                        Throws.TypeOf<ArgumentException>());
 
     [Test]
@@ -114,9 +112,9 @@ internal class ParameterTypeTest
         string NullNamespace = Sample.CreateNull<string>();
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => StringFormatHelper.ToParameterType(NullNamespace, "String", [], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+        Assert.That(() => StringFormatHelper.ToParameterType(NullNamespace, [new ParameterTypeSegment("String", [])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
                     Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("namespaceQualifiedName"));
-        Assert.That(() => StringFormatHelper.ToParameterType((-1, 0, 0, NullNamespace, "String", [])),
+        Assert.That(() => StringFormatHelper.ToParameterType((-1, 0, 0, NullNamespace, [new ParameterTypeSegment("String", [])])),
                     Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("namespaceQualifiedName"));
     }
 
@@ -128,12 +126,12 @@ internal class ParameterTypeTest
     [TestCase("List{System.Int32}")]
     [TestCase("#ctor")]
     public void TestToInvalidIdentifier(string identifier)
-        => Assert.That(() => StringFormatHelper.ToParameterType(Sample.Namespace, identifier, [], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+        => Assert.That(() => StringFormatHelper.ToParameterType(Sample.Namespace, [new ParameterTypeSegment(identifier, [])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
                        Throws.TypeOf<ArgumentException>());
 
     [Test]
     public void TestToEmptyIdentifier()
-        => Assert.That(() => StringFormatHelper.ToParameterType(Sample.Namespace, string.Empty, [], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+        => Assert.That(() => StringFormatHelper.ToParameterType(Sample.Namespace, [new ParameterTypeSegment(string.Empty, [])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
                        Throws.TypeOf<ArgumentException>());
 
     [Test]
@@ -142,20 +140,49 @@ internal class ParameterTypeTest
         string NullIdentifier = Sample.CreateNull<string>();
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => StringFormatHelper.ToParameterType(Sample.Namespace, NullIdentifier, [], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
-                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("identifier"));
-        Assert.That(() => StringFormatHelper.ToParameterType((-1, 0, 0, Sample.Namespace, NullIdentifier, [])),
-                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("identifier"));
+        Assert.That(() => StringFormatHelper.ToParameterType(Sample.Namespace, [new ParameterTypeSegment(NullIdentifier, [])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+                    Throws.ArgumentException.With.Message.EqualTo("The identifier of a type segment is null. (Parameter 'segments')"));
+        Assert.That(() => StringFormatHelper.ToParameterType((-1, 0, 0, Sample.Namespace, [new ParameterTypeSegment(NullIdentifier, [])])),
+                    Throws.ArgumentException.With.Message.EqualTo("The identifier of a type segment is null. (Parameter 'segments')"));
+    }
+
+    [Test]
+    public void TestToNullSegments()
+    {
+        IEnumerable<ParameterTypeSegment> NullSegments = Sample.CreateNull<IEnumerable<ParameterTypeSegment>>();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(() => StringFormatHelper.ToParameterType(Sample.Namespace, NullSegments, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("segments"));
+        Assert.That(() => StringFormatHelper.ToParameterType((-1, 0, 0, Sample.Namespace, NullSegments)),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("segments"));
+    }
+
+    [Test]
+    public void TestToEmptySegments()
+        => Assert.That(() => StringFormatHelper.ToParameterType(Sample.Namespace, [], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+                       Throws.ArgumentException.With.Message.EqualTo("A parameter type contains at least one type segment. (Parameter 'segments')"));
+
+    [Test]
+    public void TestToNullSegment()
+    {
+        ParameterTypeSegment NullSegment = Sample.CreateNull<ParameterTypeSegment>();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(() => StringFormatHelper.ToParameterType(Sample.Namespace, [NullSegment], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+                    Throws.ArgumentException.With.Message.EqualTo("The collection contains a null element. (Parameter 'segments')"));
+        Assert.That(() => StringFormatHelper.ToParameterType(GenericNamespace, [new ParameterTypeSegment("Dictionary", ["System.Int32", "System.String"]), NullSegment], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+                    Throws.ArgumentException.With.Message.EqualTo("The collection contains a null element. (Parameter 'segments')"));
     }
 
     [Test]
     public void TestToNegativeDeclaringTypeCount()
-        => Assert.That(() => StringFormatHelper.ToParameterType(Sample.Namespace, "String", [], Sample.NegativeCount, methodGenericParameterCount: 0),
+        => Assert.That(() => StringFormatHelper.ToParameterType(Sample.Namespace, [new ParameterTypeSegment("String", [])], Sample.NegativeCount, methodGenericParameterCount: 0),
                        Throws.TypeOf<ArgumentOutOfRangeException>());
 
     [Test]
     public void TestToNegativeMethodCount()
-        => Assert.That(() => StringFormatHelper.ToParameterType(Sample.Namespace, "String", [], declaringTypeGenericParameterCount: 0, Sample.NegativeCount),
+        => Assert.That(() => StringFormatHelper.ToParameterType(Sample.Namespace, [new ParameterTypeSegment("String", [])], declaringTypeGenericParameterCount: 0, Sample.NegativeCount),
                        Throws.TypeOf<ArgumentOutOfRangeException>());
 
     [Test]
@@ -163,17 +190,11 @@ internal class ParameterTypeTest
     {
         IEnumerable<string> NullCollection = Sample.CreateNull<IEnumerable<string>>();
 
-        Assert.That(() => StringFormatHelper.ToParameterType(Sample.Namespace, "String", NullCollection, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
-                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("parameters"));
-    }
-
-    [Test]
-    public void TestToFromTupleNullTypeArguments()
-    {
-        IEnumerable<string> NullCollection = Sample.CreateNull<IEnumerable<string>>();
-
-        Assert.That(() => StringFormatHelper.ToParameterType((-1, 0, 0, Sample.Namespace, "String", NullCollection)),
-                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("parameters"));
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(StringFormatHelper.ToParameterType(Sample.Namespace, [new ParameterTypeSegment("String", NullCollection)], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+                    Is.EqualTo("System.String"));
+        Assert.That(StringFormatHelper.ToParameterType((-1, 0, 0, Sample.Namespace, [new ParameterTypeSegment("String", NullCollection)])),
+                    Is.EqualTo("System.String"));
     }
 
     [Test]
@@ -182,8 +203,7 @@ internal class ParameterTypeTest
         string NullString = Sample.CreateNull<string>();
 
         Assert.That(() => StringFormatHelper.ToParameterType(GenericNamespace,
-                                                             "Dictionary",
-                                                             ["System.String", NullString],
+                                                             [new ParameterTypeSegment("Dictionary", ["System.String", NullString])],
                                                              declaringTypeGenericParameterCount: 0,
                                                              methodGenericParameterCount: 0),
                     Throws.TypeOf<ArgumentException>());
@@ -200,8 +220,7 @@ internal class ParameterTypeTest
     [TestCase("System.Collections.Generic.List{``0}", 1, 0)]
     public void TestToInvalidTypeArgument(string typeArgument, int declaringTypeGenericParameterCount, int methodGenericParameterCount)
         => Assert.That(() => StringFormatHelper.ToParameterType(GenericNamespace,
-                                                                "Dictionary",
-                                                                ["System.String", typeArgument],
+                                                                [new ParameterTypeSegment("Dictionary", ["System.String", typeArgument])],
                                                                 declaringTypeGenericParameterCount,
                                                                 methodGenericParameterCount),
                        Throws.TypeOf<ArgumentException>());
@@ -209,29 +228,29 @@ internal class ParameterTypeTest
     [TestCase(0, 1, ExpectedResult = "`0")]
     [TestCase(2, 3, ExpectedResult = "`2")]
     public string TestToFromTupleDeclaringTypeParameter(int typeParameterIndex, int declaringTypeGenericParameterCount)
-        => StringFormatHelper.ToParameterType((typeParameterIndex, declaringTypeGenericParameterCount, 0, string.Empty, string.Empty, []));
+        => StringFormatHelper.ToParameterType((typeParameterIndex, declaringTypeGenericParameterCount, 0, string.Empty, []));
 
     [TestCase(0, 1, ExpectedResult = "``0")]
     [TestCase(2, 3, ExpectedResult = "``2")]
     public string TestToFromTupleMethodTypeParameter(int typeParameterIndex, int methodGenericParameterCount)
-        => StringFormatHelper.ToParameterType((typeParameterIndex, 0, methodGenericParameterCount, string.Empty, string.Empty, []));
+        => StringFormatHelper.ToParameterType((typeParameterIndex, 0, methodGenericParameterCount, string.Empty, []));
 
     [Test]
     public void TestToFromTupleTypeParameterIgnoresNamedTypeParts()
     {
-        string Result = StringFormatHelper.ToParameterType((0, 1, 0, Sample.Invalid, Sample.Invalid, [Sample.Invalid]));
+        string Result = StringFormatHelper.ToParameterType((0, 1, 0, Sample.Invalid, [new ParameterTypeSegment(Sample.Invalid, [Sample.Invalid])]));
 
         Assert.That(Result, Is.EqualTo(DeclaringTypeParameter));
     }
 
     [Test]
     public void TestToFromTupleNoCount()
-        => Assert.That(() => StringFormatHelper.ToParameterType((0, 0, 0, string.Empty, string.Empty, [])),
+        => Assert.That(() => StringFormatHelper.ToParameterType((0, 0, 0, string.Empty, [])),
                        Throws.ArgumentException.With.Message.EqualTo("A type parameter index requires exactly one of the two numbers of type parameters to be greater than zero. (Parameter 'parts')"));
 
     [Test]
     public void TestToFromTupleBothCounts()
-        => Assert.That(() => StringFormatHelper.ToParameterType((0, 1, 1, string.Empty, string.Empty, [])),
+        => Assert.That(() => StringFormatHelper.ToParameterType((0, 1, 1, string.Empty, [])),
                        Throws.ArgumentException.With.Message.EqualTo("A type parameter index requires exactly one of the two numbers of type parameters to be greater than zero. (Parameter 'parts')"));
 
     [TestCase(1, 1, 0)]
@@ -239,10 +258,7 @@ internal class ParameterTypeTest
     public void TestToFromTupleIndexOutOfRange(int typeParameterIndex, int declaringTypeGenericParameterCount, int methodGenericParameterCount)
         => Assert.That(() => StringFormatHelper.ToParameterType((typeParameterIndex,
                                                                  declaringTypeGenericParameterCount,
-                                                                 methodGenericParameterCount,
-                                                                 string.Empty,
-                                                                 string.Empty,
-                                                                 [])),
+                                                                 methodGenericParameterCount, string.Empty, [])),
                        Throws.TypeOf<ArgumentOutOfRangeException>());
 
     [TestCase(-1)]
@@ -250,7 +266,7 @@ internal class ParameterTypeTest
     [TestCase(int.MinValue)]
     public void TestToFromTupleNamedType(int typeParameterIndex)
     {
-        string Result = StringFormatHelper.ToParameterType((typeParameterIndex, 0, 0, "System", "String", []));
+        string Result = StringFormatHelper.ToParameterType((typeParameterIndex, 0, 0, "System", [new ParameterTypeSegment("String", [])]));
 
         Assert.That(Result, Is.EqualTo("System.String"));
     }
@@ -258,15 +274,15 @@ internal class ParameterTypeTest
     [Test]
     public void TestToFromTupleGenericType()
     {
-        string Result = StringFormatHelper.ToParameterType((-1, 1, 1, GenericNamespace, "Dictionary", [DeclaringTypeParameter, MethodTypeParameter]));
+        string Result = StringFormatHelper.ToParameterType((-1, 1, 1, GenericNamespace, [new ParameterTypeSegment("Dictionary", [DeclaringTypeParameter, MethodTypeParameter])]));
 
         Assert.That(Result, Is.EqualTo(GenericType));
     }
 
     [Test]
     public void TestToFromTupleInvalidTypeArgument()
-        => Assert.That(() => StringFormatHelper.ToParameterType((-1, 0, 1, GenericNamespace, "Dictionary", [DeclaringTypeParameter, MethodTypeParameter])),
-                       Throws.ArgumentException.With.Message.EqualTo("'`0,``0' contains a parameter type that is invalid or nested too deeply. (Parameter 'parameters')"));
+        => Assert.That(() => StringFormatHelper.ToParameterType((-1, 0, 1, GenericNamespace, [new ParameterTypeSegment("Dictionary", [DeclaringTypeParameter, MethodTypeParameter])])),
+                       Throws.ArgumentException.With.Message.EqualTo("'`0,``0' contains a parameter type that is invalid or nested too deeply. (Parameter 'segments')"));
 
     [Test]
     public void TestTryParseNull()
@@ -285,15 +301,14 @@ internal class ParameterTypeTest
         bool IsValid = StringFormatHelper.TryParseParameterType(parameterType,
                                                                 declaringTypeGenericParameterCount: 0,
                                                                 methodGenericParameterCount: 0,
-                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) Parts);
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.True);
         Assert.That(Parts.DeclaringTypeParameterIndex, Is.EqualTo(-1));
         Assert.That(Parts.MethodTypeParameterIndex, Is.EqualTo(-1));
         Assert.That(Parts.NamespaceQualifiedName, Is.EqualTo(namespaceQualifiedName));
-        Assert.That(Parts.Identifier, Is.EqualTo(identifier));
-        Assert.That(Parts.Parameters, Is.Empty);
+        Assert.That(Parts.Segments, Is.EqualTo(Sample.CreateSingleSegment(identifier, [])));
     }
 
     [Test]
@@ -304,15 +319,14 @@ internal class ParameterTypeTest
         bool IsValid = StringFormatHelper.TryParseParameterType(GenericType,
                                                                 declaringTypeGenericParameterCount: 1,
                                                                 methodGenericParameterCount: 1,
-                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) Parts);
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.True);
         Assert.That(Parts.DeclaringTypeParameterIndex, Is.EqualTo(-1));
         Assert.That(Parts.MethodTypeParameterIndex, Is.EqualTo(-1));
         Assert.That(Parts.NamespaceQualifiedName, Is.EqualTo(GenericNamespace));
-        Assert.That(Parts.Identifier, Is.EqualTo("Dictionary"));
-        Assert.That(Parts.Parameters, Is.EqualTo(Expected));
+        Assert.That(Parts.Segments, Is.EqualTo(Sample.CreateSingleSegment("Dictionary", Expected)));
     }
 
     [Test]
@@ -326,13 +340,12 @@ internal class ParameterTypeTest
         bool IsValid = StringFormatHelper.TryParseParameterType(ParameterType,
                                                                 declaringTypeGenericParameterCount: 1,
                                                                 methodGenericParameterCount: 2,
-                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) Parts);
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.True);
         Assert.That(Parts.NamespaceQualifiedName, Is.EqualTo("System"));
-        Assert.That(Parts.Identifier, Is.EqualTo("Tuple"));
-        Assert.That(Parts.Parameters, Is.EqualTo(Expected));
+        Assert.That(Parts.Segments, Is.EqualTo(Sample.CreateSingleSegment("Tuple", Expected)));
     }
 
     [TestCase("`0", 1, 0)]
@@ -344,15 +357,14 @@ internal class ParameterTypeTest
         bool IsValid = StringFormatHelper.TryParseParameterType(parameterType,
                                                                 declaringTypeGenericParameterCount,
                                                                 methodGenericParameterCount: 0,
-                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) Parts);
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.True);
         Assert.That(Parts.DeclaringTypeParameterIndex, Is.EqualTo(typeParameterIndex));
         Assert.That(Parts.MethodTypeParameterIndex, Is.EqualTo(-1));
         Assert.That(Parts.NamespaceQualifiedName, Is.Empty);
-        Assert.That(Parts.Identifier, Is.Empty);
-        Assert.That(Parts.Parameters, Is.Empty);
+        Assert.That(Parts.Segments, Is.Empty);
     }
 
     [TestCase("``0", 1, 0)]
@@ -364,15 +376,14 @@ internal class ParameterTypeTest
         bool IsValid = StringFormatHelper.TryParseParameterType(parameterType,
                                                                 declaringTypeGenericParameterCount: 0,
                                                                 methodGenericParameterCount,
-                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) Parts);
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.True);
         Assert.That(Parts.DeclaringTypeParameterIndex, Is.EqualTo(-1));
         Assert.That(Parts.MethodTypeParameterIndex, Is.EqualTo(typeParameterIndex));
         Assert.That(Parts.NamespaceQualifiedName, Is.Empty);
-        Assert.That(Parts.Identifier, Is.Empty);
-        Assert.That(Parts.Parameters, Is.Empty);
+        Assert.That(Parts.Segments, Is.Empty);
     }
 
     [TestCase("`0", 0, 0)]
@@ -429,15 +440,14 @@ internal class ParameterTypeTest
         bool IsValid = StringFormatHelper.TryParseParameterType(parameterType,
                                                                 declaringTypeGenericParameterCount,
                                                                 methodGenericParameterCount,
-                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) Parts);
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.False);
         Assert.That(Parts.DeclaringTypeParameterIndex, Is.Zero);
         Assert.That(Parts.MethodTypeParameterIndex, Is.Zero);
         Assert.That(Parts.NamespaceQualifiedName, Is.Empty);
-        Assert.That(Parts.Identifier, Is.Empty);
-        Assert.That(Parts.Parameters, Is.Empty);
+        Assert.That(Parts.Segments, Is.Empty);
     }
 
     [TestCase("System.Int32[]")]
@@ -452,15 +462,14 @@ internal class ParameterTypeTest
         bool IsValid = StringFormatHelper.TryParseParameterType(parameterType,
                                                                 declaringTypeGenericParameterCount: 1,
                                                                 methodGenericParameterCount: 1,
-                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) Parts);
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.False);
         Assert.That(Parts.DeclaringTypeParameterIndex, Is.Zero);
         Assert.That(Parts.MethodTypeParameterIndex, Is.Zero);
         Assert.That(Parts.NamespaceQualifiedName, Is.Empty);
-        Assert.That(Parts.Identifier, Is.Empty);
-        Assert.That(Parts.Parameters, Is.Empty);
+        Assert.That(Parts.Segments, Is.Empty);
     }
 
     [Test]
@@ -474,13 +483,12 @@ internal class ParameterTypeTest
         bool IsValid = StringFormatHelper.TryParseParameterType(ParameterType,
                                                                 declaringTypeGenericParameterCount: 0,
                                                                 methodGenericParameterCount: 1,
-                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) Parts);
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.True);
         Assert.That(Parts.NamespaceQualifiedName, Is.EqualTo(GenericNamespace));
-        Assert.That(Parts.Identifier, Is.EqualTo("Dictionary"));
-        Assert.That(Parts.Parameters, Is.EqualTo(Expected));
+        Assert.That(Parts.Segments, Is.EqualTo(Sample.CreateSingleSegment("Dictionary", Expected)));
     }
 
     [TestCase("System.Collections.Generic.List{System.Int32[0:]}")]
@@ -496,8 +504,7 @@ internal class ParameterTypeTest
     public void TestToSuffixedTypeArguments()
     {
         string Result = StringFormatHelper.ToParameterType(GenericNamespace,
-                                                           "Dictionary",
-                                                           ["System.Int32[0:,0:]", "`0*[]"],
+                                                           [new ParameterTypeSegment("Dictionary", ["System.Int32[0:,0:]", "`0*[]"])],
                                                            declaringTypeGenericParameterCount: 1,
                                                            methodGenericParameterCount: 0);
 
@@ -508,8 +515,8 @@ internal class ParameterTypeTest
     [TestCase("System.Int32[0:]")]
     [TestCase("``0[]")]
     public void TestToInvalidSuffixedTypeArgument(string typeArgument)
-        => Assert.That(() => StringFormatHelper.ToParameterType(GenericNamespace, "List", [typeArgument], declaringTypeGenericParameterCount: 1, methodGenericParameterCount: 0),
-                       Throws.ArgumentException.With.Message.EqualTo($"'{typeArgument}' contains a parameter type that is invalid or nested too deeply. (Parameter 'parameters')"));
+        => Assert.That(() => StringFormatHelper.ToParameterType(GenericNamespace, [new ParameterTypeSegment("List", [typeArgument])], declaringTypeGenericParameterCount: 1, methodGenericParameterCount: 0),
+                       Throws.ArgumentException.With.Message.EqualTo($"'{typeArgument}' contains a parameter type that is invalid or nested too deeply. (Parameter 'segments')"));
 
     [Test]
     public void TestTryParseEmpty()
@@ -517,15 +524,14 @@ internal class ParameterTypeTest
         bool IsValid = StringFormatHelper.TryParseParameterType(string.Empty,
                                                                 declaringTypeGenericParameterCount: 1,
                                                                 methodGenericParameterCount: 1,
-                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) Parts);
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.False);
         Assert.That(Parts.DeclaringTypeParameterIndex, Is.Zero);
         Assert.That(Parts.MethodTypeParameterIndex, Is.Zero);
         Assert.That(Parts.NamespaceQualifiedName, Is.Empty);
-        Assert.That(Parts.Identifier, Is.Empty);
-        Assert.That(Parts.Parameters, Is.Empty);
+        Assert.That(Parts.Segments, Is.Empty);
     }
 
     [TestCase("System.String")]
@@ -545,12 +551,12 @@ internal class ParameterTypeTest
     {
         const int Index = 2;
         const int Count = 3;
-        string ParameterType = StringFormatHelper.ToParameterType((Index, Count, 0, string.Empty, string.Empty, []));
+        string ParameterType = StringFormatHelper.ToParameterType((Index, Count, 0, string.Empty, []));
 
         bool IsValid = StringFormatHelper.TryParseParameterType(ParameterType,
                                                                 Count,
                                                                 methodGenericParameterCount: 0,
-                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) Parts);
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.True);
@@ -563,12 +569,12 @@ internal class ParameterTypeTest
     {
         const int Index = 2;
         const int Count = 3;
-        string ParameterType = StringFormatHelper.ToParameterType((Index, 0, Count, string.Empty, string.Empty, []));
+        string ParameterType = StringFormatHelper.ToParameterType((Index, 0, Count, string.Empty, []));
 
         bool IsValid = StringFormatHelper.TryParseParameterType(ParameterType,
                                                                 declaringTypeGenericParameterCount: 0,
                                                                 Count,
-                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) Parts);
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.True);
@@ -583,20 +589,19 @@ internal class ParameterTypeTest
         const int DeclaringTypeCount = 1;
         const int MethodCount = 1;
         string[] TypeArguments = [DeclaringTypeParameter, MethodTypeParameter];
-        string ParameterType = StringFormatHelper.ToParameterType((-1, DeclaringTypeCount, MethodCount, GenericNamespace, Identifier, TypeArguments));
+        string ParameterType = StringFormatHelper.ToParameterType((-1, DeclaringTypeCount, MethodCount, GenericNamespace, [new ParameterTypeSegment(Identifier, TypeArguments)]));
 
         bool IsValid = StringFormatHelper.TryParseParameterType(ParameterType,
                                                                 DeclaringTypeCount,
                                                                 MethodCount,
-                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) Parts);
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.True);
         Assert.That(Parts.DeclaringTypeParameterIndex, Is.LessThan(0));
         Assert.That(Parts.MethodTypeParameterIndex, Is.LessThan(0));
         Assert.That(Parts.NamespaceQualifiedName, Is.EqualTo(GenericNamespace));
-        Assert.That(Parts.Identifier, Is.EqualTo(Identifier));
-        Assert.That(Parts.Parameters, Is.EqualTo(TypeArguments));
+        Assert.That(Parts.Segments, Is.EqualTo(Sample.CreateSingleSegment(Identifier, TypeArguments)));
     }
 
     [TestCase("System.String")]
@@ -610,10 +615,10 @@ internal class ParameterTypeTest
         bool IsValid = StringFormatHelper.TryParseParameterType(parameterType,
                                                                 DeclaringTypeCount,
                                                                 MethodCount,
-                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) Parts);
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
         Assert.That(IsValid, Is.True);
 
-        string Result = StringFormatHelper.ToParameterType((-1, DeclaringTypeCount, MethodCount, Parts.NamespaceQualifiedName, Parts.Identifier, Parts.Parameters));
+        string Result = StringFormatHelper.ToParameterType((-1, DeclaringTypeCount, MethodCount, Parts.NamespaceQualifiedName, Parts.Segments));
 
         Assert.That(Result, Is.EqualTo(parameterType));
     }
@@ -628,10 +633,10 @@ internal class ParameterTypeTest
         bool IsValid = StringFormatHelper.TryParseParameterType(parameterType,
                                                                 DeclaringTypeCount,
                                                                 MethodCount,
-                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) Parts);
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
         Assert.That(IsValid, Is.True);
 
-        string Result = StringFormatHelper.ToParameterType((Parts.DeclaringTypeParameterIndex, DeclaringTypeCount, 0, string.Empty, string.Empty, []));
+        string Result = StringFormatHelper.ToParameterType((Parts.DeclaringTypeParameterIndex, DeclaringTypeCount, 0, string.Empty, []));
 
         Assert.That(Result, Is.EqualTo(parameterType));
     }
@@ -646,10 +651,170 @@ internal class ParameterTypeTest
         bool IsValid = StringFormatHelper.TryParseParameterType(parameterType,
                                                                 DeclaringTypeCount,
                                                                 MethodCount,
-                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) Parts);
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
         Assert.That(IsValid, Is.True);
 
-        string Result = StringFormatHelper.ToParameterType((Parts.MethodTypeParameterIndex, 0, MethodCount, string.Empty, string.Empty, []));
+        string Result = StringFormatHelper.ToParameterType((Parts.MethodTypeParameterIndex, 0, MethodCount, string.Empty, []));
+
+        Assert.That(Result, Is.EqualTo(parameterType));
+    }
+
+    [Test]
+    public void TestToNestedType()
+    {
+        ParameterTypeSegment[] Segments = [new("Dictionary", [DeclaringTypeParameter, "System.String"]), new("KeyCollection", [])];
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(StringFormatHelper.ToParameterType(GenericNamespace, Segments, declaringTypeGenericParameterCount: 1, methodGenericParameterCount: 0),
+                    Is.EqualTo(KeyCollectionType));
+        Assert.That(StringFormatHelper.ToParameterType((-1, 1, 0, GenericNamespace, Segments)),
+                    Is.EqualTo(KeyCollectionType));
+    }
+
+    [Test]
+    public void TestToNestedGenericTypes()
+    {
+        ParameterTypeSegment[] Segments = [new("Outer", ["System.Int32"]), new("Inner", [DeclaringTypeParameter]), new("Deepest", [])];
+
+        string Result = StringFormatHelper.ToParameterType("Ns", Segments, declaringTypeGenericParameterCount: 1, methodGenericParameterCount: 0);
+
+        Assert.That(Result, Is.EqualTo("Ns.Outer{System.Int32}.Inner{`0}.Deepest"));
+    }
+
+    [Test]
+    public void TestToNestedTypeNonGenericFirstSegment()
+        => Assert.That(() => StringFormatHelper.ToParameterType("Ns", [new ParameterTypeSegment("Outer", []), new ParameterTypeSegment("Inner", ["System.Int32"])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+                       Throws.ArgumentException.With.Message.EqualTo("A parameter type with several type segments starts with a type segment that has type arguments. (Parameter 'segments')"));
+
+    [TestCase("1x")]
+    [TestCase("a.b")]
+    [TestCase("List{System.Int32}")]
+    [TestCase("")]
+    public void TestToNestedTypeInvalidIdentifier(string identifier)
+        => Assert.That(() => StringFormatHelper.ToParameterType("Ns", [new ParameterTypeSegment("Outer", ["System.Int32"]), new ParameterTypeSegment(identifier, [])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+                       Throws.ArgumentException.With.Message.EqualTo($"'{identifier}' is not a valid identifier. (Parameter 'segments')"));
+
+    [TestCase("not valid")]
+    [TestCase("`0")]
+    [TestCase("``0")]
+    [TestCase("System.Int32@")]
+    public void TestToNestedTypeInvalidTypeArgument(string typeArgument)
+        => Assert.That(() => StringFormatHelper.ToParameterType("Ns", [new ParameterTypeSegment("Outer", ["System.Int32"]), new ParameterTypeSegment("Inner", [typeArgument])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+                       Throws.ArgumentException.With.Message.EqualTo($"'{typeArgument}' contains a parameter type that is invalid or nested too deeply. (Parameter 'segments')"));
+
+    [Test]
+    public void TestToNestedTypeNullTypeArgument()
+    {
+        string NullString = Sample.CreateNull<string>();
+
+        Assert.That(() => StringFormatHelper.ToParameterType("Ns", [new ParameterTypeSegment("Outer", ["System.Int32"]), new ParameterTypeSegment("Inner", [NullString])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+                    Throws.ArgumentException.With.Message.EqualTo("The collection contains a null element. (Parameter 'segments')"));
+    }
+
+    [Test]
+    public void TestTryParseNestedType()
+    {
+        ParameterTypeSegment[] Expected = [new("Dictionary", [DeclaringTypeParameter, "System.String"]), new("KeyCollection", [])];
+
+        bool IsValid = StringFormatHelper.TryParseParameterType(KeyCollectionType,
+                                                                declaringTypeGenericParameterCount: 1,
+                                                                methodGenericParameterCount: 0,
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsValid, Is.True);
+        Assert.That(Parts.DeclaringTypeParameterIndex, Is.EqualTo(-1));
+        Assert.That(Parts.MethodTypeParameterIndex, Is.EqualTo(-1));
+        Assert.That(Parts.NamespaceQualifiedName, Is.EqualTo(GenericNamespace));
+        Assert.That(Parts.Segments, Is.EqualTo(Expected));
+    }
+
+    [Test]
+    public void TestTryParseNestedGenericTypes()
+    {
+        ParameterTypeSegment[] Expected = [new("Outer", ["System.Int32"]), new("Inner", [DeclaringTypeParameter]), new("Deepest", [])];
+
+        bool IsValid = StringFormatHelper.TryParseParameterType("Ns.Outer{System.Int32}.Inner{`0}.Deepest",
+                                                                declaringTypeGenericParameterCount: 1,
+                                                                methodGenericParameterCount: 0,
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsValid, Is.True);
+        Assert.That(Parts.NamespaceQualifiedName, Is.EqualTo("Ns"));
+        Assert.That(Parts.Segments, Is.EqualTo(Expected));
+    }
+
+    [Test]
+    public void TestTryParseNonGenericContainingType()
+    {
+        bool IsValid = StringFormatHelper.TryParseParameterType("Ns.NonGenericOuter.Nested",
+                                                                declaringTypeGenericParameterCount: 0,
+                                                                methodGenericParameterCount: 0,
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsValid, Is.True);
+        Assert.That(Parts.NamespaceQualifiedName, Is.EqualTo("Ns.NonGenericOuter"));
+        Assert.That(Parts.Segments, Is.EqualTo(Sample.CreateSingleSegment("Nested", [])));
+    }
+
+    [Test]
+    public void TestTryParseNestedTypeArgumentWithSegments()
+    {
+        const string ParameterType = $"System.Collections.Generic.List{{{KeyCollectionType}}}";
+        string[] Expected = [KeyCollectionType];
+
+        bool IsValid = StringFormatHelper.TryParseParameterType(ParameterType,
+                                                                declaringTypeGenericParameterCount: 1,
+                                                                methodGenericParameterCount: 0,
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsValid, Is.True);
+        Assert.That(Parts.NamespaceQualifiedName, Is.EqualTo(GenericNamespace));
+        Assert.That(Parts.Segments, Is.EqualTo(Sample.CreateSingleSegment("List", Expected)));
+    }
+
+    [TestCase("Outer{System.Int32}.Inner", 0)]
+    [TestCase("Ns.Outer{System.Int32}.", 0)]
+    [TestCase("Ns.Outer{System.Int32}..Inner", 0)]
+    [TestCase("Ns.Outer{System.Int32}.1Inner", 0)]
+    [TestCase("Ns.Outer{System.Int32}.Inner{}", 0)]
+    [TestCase("Ns.Outer{System.Int32}.Inner{`1}", 1)]
+    [TestCase("Ns.Outer{System.Int32}.Inner{System.Int32", 0)]
+    [TestCase("Ns.Outer{System.Int32}Inner", 0)]
+    [TestCase("Ns.Outer{System.Int32}.Inner`1", 0)]
+    [TestCase("Ns.Outer{System.Int32} .Inner", 0)]
+    [TestCase("Ns.Outer{System.Int32}.@Inner", 0)]
+    public void TestTryParseInvalidNestedType(string parameterType, int declaringTypeGenericParameterCount)
+    {
+        bool IsValid = StringFormatHelper.TryParseParameterType(parameterType,
+                                                                declaringTypeGenericParameterCount,
+                                                                methodGenericParameterCount: 0,
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsValid, Is.False);
+        Assert.That(Parts.NamespaceQualifiedName, Is.Empty);
+        Assert.That(Parts.Segments, Is.Empty);
+    }
+
+    [TestCase(KeyCollectionType)]
+    [TestCase("Ns.Outer{System.Int32}.Inner{`0}.Deepest")]
+    [TestCase("Ns.NonGenericOuter.Outer{`0}.Plain")]
+    [TestCase("System.Collections.Generic.List{System.Collections.Generic.Dictionary{`0,System.String}.KeyCollection}")]
+    public void TestParseThenBuildNestedType(string parameterType)
+    {
+        const int DeclaringTypeCount = 1;
+
+        bool IsValid = StringFormatHelper.TryParseParameterType(parameterType,
+                                                                DeclaringTypeCount,
+                                                                methodGenericParameterCount: 0,
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
+        Assert.That(IsValid, Is.True);
+
+        string Result = StringFormatHelper.ToParameterType((-1, DeclaringTypeCount, 0, Parts.NamespaceQualifiedName, Parts.Segments));
 
         Assert.That(Result, Is.EqualTo(parameterType));
     }

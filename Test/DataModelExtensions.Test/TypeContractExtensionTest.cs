@@ -13,6 +13,10 @@ internal class TypeContractExtensionTest
     [TestCase("System.List`0", ExpectedResult = false)]
     [TestCase("System.List{System.Int32}", ExpectedResult = false)]
     [TestCase("not valid", ExpectedResult = false)]
+    [TestCase("Ns.Outer`1.Inner`1", ExpectedResult = true)]
+    [TestCase("Ns.NonGenericOuter.Outer`1.Plain", ExpectedResult = true)]
+    [TestCase("Outer`1.Inner`1", ExpectedResult = false)]
+    [TestCase("Ns.Outer`1.Inner`0", ExpectedResult = false)]
     public bool TestIsSignatureValid(string signature)
         => Sample.CreateTypeContract(signature).IsSignatureValid;
 
@@ -44,6 +48,23 @@ internal class TypeContractExtensionTest
         Assert.That(Method.IsValid, Is.True);
         Assert.That(Generic.IsMethodsValid, Is.True);
         Assert.That(NotGeneric.IsMethodsValid, Is.False);
+    }
+
+    [Test]
+    public void TestIsMethodsValidUsesTotalSignatureCount()
+    {
+        MethodContract Method = Sample.CreateMethodContract("Run(`1)");
+        TypeContract Nested = new("Ns.Outer`1.Inner`1", [Method]);
+        TypeContract NestedDeeper = new("Ns.Outer`1.Inner`1.Deepest", [Method]);
+        TypeContract NotNested = new("Ns.Inner`1", [Method]);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Method.IsValid, Is.True);
+        Assert.That(Nested.IsMethodsValid, Is.True);
+        Assert.That(Nested.IsValid, Is.True);
+        Assert.That(NestedDeeper.IsMethodsValid, Is.True);
+        Assert.That(NotNested.IsMethodsValid, Is.False);
+        Assert.That(NotNested.IsValid, Is.False);
     }
 
     [Test]
@@ -151,6 +172,10 @@ internal class TypeContractExtensionTest
     [TestCase("not valid", "System", ExpectedResult = false)]
     [TestCase("not valid", "not valid", ExpectedResult = false)]
     [TestCase("Int32", "System", ExpectedResult = false)]
+    [TestCase("Ns.Outer`1.Inner`1", "Ns", ExpectedResult = true)]
+    [TestCase("Ns.Outer`1.Inner`1", "Ns.Outer`1", ExpectedResult = false)]
+    [TestCase("Ns.NonGenericOuter.Nested", "Ns.NonGenericOuter", ExpectedResult = true)]
+    [TestCase("Ns.NonGenericOuter.Nested", "Ns", ExpectedResult = false)]
     public bool TestIsSignatureValidForNamespace(string signature, string namespaceQualifiedName)
         => Sample.CreateTypeContract(signature).IsSignatureValidForNamespace(namespaceQualifiedName);
 

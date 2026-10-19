@@ -1,5 +1,7 @@
 namespace CSharpV.Models;
 
+using System;
+
 /// <content>
 /// Contains the extension for <see cref="Postcondition"/>.
 /// </content>
@@ -19,10 +21,16 @@ public static partial class DataModelExtensions
             => postcondition.Condition.Length == 0;
 
         /// <summary>
+        /// Gets a value indicating whether the <see cref="Postcondition.Source"/> member is valid.
+        /// </summary>
+        public bool IsSourceValid
+            => Enum.IsDefined(postcondition.Source);
+
+        /// <summary>
         /// Gets a value indicating whether the entire instance is valid.
         /// </summary>
         public bool IsValid
-            => !postcondition.IsConditionEmpty;
+            => !postcondition.IsConditionEmpty && postcondition.IsSourceValid;
     }
 #pragma warning restore CA1034
 }

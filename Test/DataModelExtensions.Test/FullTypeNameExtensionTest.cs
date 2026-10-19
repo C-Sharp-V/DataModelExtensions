@@ -26,6 +26,10 @@ internal class FullTypeNameExtensionTest
     [TestCase("List`01", ExpectedResult = false)]
     [TestCase("System.Int32", ExpectedResult = false)]
     [TestCase("not valid", ExpectedResult = false)]
+    [TestCase("Outer`1.Inner`1", ExpectedResult = true)]
+    [TestCase("Outer`1.Inner`1.Deepest", ExpectedResult = true)]
+    [TestCase("Outer.Inner`1", ExpectedResult = false)]
+    [TestCase("Outer`1.Inner`0", ExpectedResult = false)]
     public bool TestIsTypeNameValid(string typeName)
         => new FullTypeName(Sample.Namespace, typeName).IsTypeNameValid;
 
@@ -38,6 +42,9 @@ internal class FullTypeNameExtensionTest
     [TestCase("not valid", "Int32", ExpectedResult = false)]
     [TestCase("System", "not valid", ExpectedResult = false)]
     [TestCase("not valid", "not valid", ExpectedResult = false)]
+    [TestCase("Ns", "Outer`1.Inner`1", ExpectedResult = true)]
+    [TestCase("Ns.NonGenericOuter", "Nested", ExpectedResult = true)]
+    [TestCase("Ns", "NonGenericOuter.Nested", ExpectedResult = false)]
     public bool TestIsValid(string @namespace, string typeName)
         => new FullTypeName(@namespace, typeName).IsValid;
 

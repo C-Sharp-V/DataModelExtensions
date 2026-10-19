@@ -81,9 +81,8 @@ public static partial class StringFormatHelper
     {
         int SuffixStartIndex = parameterType.LastIndexOf(ArraySuffixStart);
 
-        // Stryker disable once Equality : an index of zero leaves an empty element type, which is rejected either way.
         if (parameterType.EndsWith(ArraySuffixEnd) &&
-            SuffixStartIndex >= 0 &&
+            HasIndex(SuffixStartIndex) &&
             TryParseArrayRank(parameterType[(SuffixStartIndex + 1)..^1], out int Rank) &&
             IsValidElementType(parameterType[..SuffixStartIndex], declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth))
         {

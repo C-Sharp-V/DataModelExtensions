@@ -1,6 +1,7 @@
 namespace CSharpV.Models;
 
 using System;
+using System.Collections.Generic;
 
 /// <content>
 /// Contains the methods for full method signatures.
@@ -33,44 +34,43 @@ public static partial class StringFormatHelper
     {
         ArgumentNullException.ThrowIfNull(fullMethodSignature);
 
-        TrySplitMethodSignature(fullMethodSignature, out string FullTypeName, out string MethodSignature);
-
-        if (TrySplitNamespace(FullTypeName, out string Namespace, out string TypeName) &&
-            TryParseTypeName(TypeName, out (string Identifier, int GenericParameterCount) TypeNameParts) &&
-            TryParseMethodSignature(MethodSignature, TypeNameParts.GenericParameterCount, out _))
+        if (!TrySplitMethodSignature(fullMethodSignature, out string FullTypeName, out string MethodSignature) ||
+            !TrySplitNamespace(FullTypeName, Backtick, out string Namespace, out string TypeName) ||
+            !TryParseTypeName(TypeName, out (IEnumerable<TypeSegment> Segments, int GenericParameterCount) TypeNameParts) ||
+            !TryParseMethodSignature(MethodSignature, TypeNameParts.GenericParameterCount, out _))
         {
-            fullMethodName = new(Namespace, TypeName, MethodSignature);
-            return true;
+            fullMethodName = FullMethodName.Empty;
+            return false;
         }
 
-        fullMethodName = FullMethodName.Empty;
-        return false;
+        fullMethodName = new(Namespace, TypeName, MethodSignature);
+        return true;
     }
 
-    private static void TrySplitMethodSignature(string text, out string fullTypeName, out string methodSignature)
+    private static bool TrySplitMethodSignature(string text, out string fullTypeName, out string methodSignature)
     {
         if (HasParameterStart(text, out int SeparatorIndex))
         {
             fullTypeName = text[..SeparatorIndex];
             methodSignature = text[(SeparatorIndex + 1)..];
+            return true;
         }
-        else
-        {
-            fullTypeName = text;
-            methodSignature = text;
-        }
+
+        // Stryker disable String,Boolean : the outputs are not read when the method returns false, and returning true with empty outputs is rejected later.
+        fullTypeName = string.Empty;
+        methodSignature = string.Empty;
+        return false;
+
+        // Stryker restore String,Boolean
     }
 
-    // Parameter types contain separators too, so the search stops at the start of the parameters.
+    // Parameter types and return types contain separators too, so the search stops at the start of the parameters or of the return type.
     private static bool HasParameterStart(string text, out int separatorIndex)
     {
-        int ParametersIndex = text.IndexOf(ParametersStart, StringComparison.Ordinal);
-
-        // Stryker disable once Equality : an index of zero leaves an empty full type name, which is rejected either way.
-        string Head = ParametersIndex < 0 ? text : text[..ParametersIndex];
+        int ParametersIndex = text.IndexOfAny([ParametersStart, ReturnTypeStart]);
+        string Head = HasIndex(ParametersIndex) ? text[..ParametersIndex] : text;
         separatorIndex = Head.LastIndexOf(Separator);
 
-        // Stryker disable once Equality : an index of zero leaves an empty namespace, which is rejected either way.
-        return separatorIndex >= 0;
+        return HasIndex(separatorIndex);
     }
 }

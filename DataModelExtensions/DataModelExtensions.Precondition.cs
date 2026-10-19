@@ -1,5 +1,7 @@
 namespace CSharpV.Models;
 
+using System;
+
 /// <content>
 /// Contains the extension for <see cref="Precondition"/>.
 /// </content>
@@ -25,10 +27,16 @@ public static partial class DataModelExtensions
             => precondition.Exception.IsValid;
 
         /// <summary>
+        /// Gets a value indicating whether the <see cref="Precondition.Source"/> member is valid.
+        /// </summary>
+        public bool IsSourceValid
+            => Enum.IsDefined(precondition.Source);
+
+        /// <summary>
         /// Gets a value indicating whether the entire instance is valid.
         /// </summary>
         public bool IsValid
-            => !precondition.IsConditionEmpty && precondition.IsExceptionValid;
+            => !precondition.IsConditionEmpty && precondition.IsExceptionValid && precondition.IsSourceValid;
     }
 #pragma warning restore CA1034
 }

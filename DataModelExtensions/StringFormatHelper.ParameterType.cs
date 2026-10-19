@@ -43,58 +43,55 @@ public static partial class StringFormatHelper
     }
 
     /// <summary>
-    /// Returns a parameter type built from a namespace qualified name, an identifier and type arguments.
+    /// Returns a parameter type built from a namespace qualified name and type segments, from the outermost containing type to the type itself.
     /// </summary>
     /// <param name="namespaceQualifiedName">The namespace qualified name.</param>
-    /// <param name="identifier">The identifier.</param>
-    /// <param name="parameters">The type arguments.</param>
-    /// <param name="declaringTypeGenericParameterCount">The number of type parameters of the declaring type.</param>
+    /// <param name="segments">The type segments, with their type arguments.</param>
+    /// <param name="declaringTypeGenericParameterCount">The total number of type parameters of the declaring type and of the types that contain it.</param>
     /// <param name="methodGenericParameterCount">The number of type parameters of the method.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="namespaceQualifiedName"/>, <paramref name="identifier"/> or <paramref name="parameters"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="namespaceQualifiedName"/> is not a valid namespace qualified name, <paramref name="identifier"/> is not a valid identifier, <paramref name="parameters"/> contains a <see langword="null"/> element or a string that is not a valid parameter type, or the nesting depth of the result exceeds <see cref="MaxNestingDepth"/>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="namespaceQualifiedName"/> or <paramref name="segments"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="namespaceQualifiedName"/> is not a valid namespace qualified name, <paramref name="segments"/> is empty, contains a <see langword="null"/> element, an element whose identifier is not a valid identifier or whose type arguments contain a <see langword="null"/> element or a string that is not a valid parameter type, has more than one element and a first element with no type arguments, or the nesting depth of the result exceeds <see cref="MaxNestingDepth"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="declaringTypeGenericParameterCount"/> or <paramref name="methodGenericParameterCount"/> is negative.</exception>
     public static string ToParameterType(string namespaceQualifiedName,
-                                         string identifier,
-                                         IEnumerable<string> parameters,
+                                         IEnumerable<ParameterTypeSegment> segments,
                                          int declaringTypeGenericParameterCount,
                                          int methodGenericParameterCount)
     {
-        ArgumentNullException.ThrowIfNull(parameters);
+        ArgumentNullException.ThrowIfNull(segments);
         ThrowIfInvalidNamespace(namespaceQualifiedName);
-        ThrowIfInvalidIdentifier(identifier);
         ArgumentOutOfRangeException.ThrowIfNegative(declaringTypeGenericParameterCount);
         ArgumentOutOfRangeException.ThrowIfNegative(methodGenericParameterCount);
 
-        List<string> TypeArgumentList = [.. parameters];
-        ThrowIfContainsNull(TypeArgumentList, nameof(parameters));
-        ThrowIfInvalidTypeArgumentList(TypeArgumentList, declaringTypeGenericParameterCount, methodGenericParameterCount, nameof(parameters));
+        List<ParameterTypeSegment> SegmentList = [.. segments];
 
-        string TypeArguments = TypeArgumentList.Count > 0
-            ? $"{TypeArgumentsStart}{string.Join(ListSeparator, TypeArgumentList)}{TypeArgumentsEnd}"
-            : string.Empty;
+        if (SegmentList.Count == 0)
+            throw new ArgumentException("A parameter type contains at least one type segment.", nameof(segments));
 
-        return $"{namespaceQualifiedName}{Separator}{identifier}{TypeArguments}";
+        List<string> SegmentTextList = SegmentList.ConvertAll(p => ToParameterTypeSegment(p, declaringTypeGenericParameterCount, methodGenericParameterCount, nameof(segments)));
+
+        // A type segment ends with a right curly bracket only if it has type arguments.
+        return SegmentTextList.Count == 1 || SegmentTextList[0].EndsWith(TypeArgumentsEnd)
+            ? $"{namespaceQualifiedName}{Separator}{string.Join(Separator, SegmentTextList)}"
+            : throw new ArgumentException("A parameter type with several type segments starts with a type segment that has type arguments.", nameof(segments));
     }
 
     /// <summary>
-    /// Returns a parameter type built from either a type parameter index, or a namespace qualified name, an identifier and type arguments.
+    /// Returns a parameter type built from either a type parameter index, or a namespace qualified name and type segments.
     /// </summary>
-    /// <param name="parts">The type parameter index, the numbers of type parameters of the declaring type and of the method, the namespace qualified name, the identifier and the type arguments.</param>
-    /// <exception cref="ArgumentNullException">The type parameter index in <paramref name="parts"/> is negative, and the namespace qualified name, the identifier or the type arguments are <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">The type parameter index in <paramref name="parts"/> is not negative, and the two numbers of type parameters are not such that exactly one of them is greater than zero. Or the index is negative, and the namespace qualified name, the identifier or one of the type arguments is not valid, the type arguments contain a <see langword="null"/> element, or the nesting depth of the result exceeds <see cref="MaxNestingDepth"/>.</exception>
+    /// <param name="parts">The type parameter index, the numbers of type parameters of the declaring type and of the method, the namespace qualified name and the type segments.</param>
+    /// <exception cref="ArgumentNullException">The type parameter index in <paramref name="parts"/> is negative, and the namespace qualified name or the type segments are <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The type parameter index in <paramref name="parts"/> is not negative, and the two numbers of type parameters are not such that exactly one of them is greater than zero. Or the index is negative, and the namespace qualified name or the type segments are not valid, as specified for <see cref="ToParameterType(string, IEnumerable{ParameterTypeSegment}, int, int)"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The type parameter index in <paramref name="parts"/> is greater than or equal to the number of type parameters it applies to. Or the index is negative, and one of the two numbers of type parameters is negative.</exception>
     public static string ToParameterType((int TypeParameterIndex,
                                           int DeclaringTypeGenericParameterCount,
                                           int MethodGenericParameterCount,
                                           string NamespaceQualifiedName,
-                                          string Identifier,
-                                          IEnumerable<string> Parameters) parts)
+                                          IEnumerable<ParameterTypeSegment> Segments) parts)
     {
         if (parts.TypeParameterIndex < 0)
         {
             return ToParameterType(parts.NamespaceQualifiedName,
-                                   parts.Identifier,
-                                   parts.Parameters,
+                                   parts.Segments,
                                    parts.DeclaringTypeGenericParameterCount,
                                    parts.MethodGenericParameterCount);
         }
@@ -111,12 +108,12 @@ public static partial class StringFormatHelper
     }
 
     /// <summary>
-    /// Gets either the type parameter index, or the namespace qualified name, the identifier and the type arguments of a parameter type.
+    /// Gets either the type parameter index, or the namespace qualified name and the type segments of a parameter type.
     /// </summary>
     /// <param name="parameterType">The parameter type.</param>
     /// <param name="declaringTypeGenericParameterCount">The number of type parameters of the declaring type.</param>
     /// <param name="methodGenericParameterCount">The number of type parameters of the method.</param>
-    /// <param name="parts">The type parameter indexes, the namespace qualified name, the identifier and the type arguments upon return.</param>
+    /// <param name="parts">The type parameter indexes, the namespace qualified name and the type segments upon return.</param>
     /// <returns><see langword="true"/> if <paramref name="parameterType"/> is a valid parameter type that is neither an array nor a pointer type; otherwise, <see langword="false"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="parameterType"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="declaringTypeGenericParameterCount"/> or <paramref name="methodGenericParameterCount"/> is negative.</exception>
@@ -126,8 +123,7 @@ public static partial class StringFormatHelper
                                              out (int DeclaringTypeParameterIndex,
                                                   int MethodTypeParameterIndex,
                                                   string NamespaceQualifiedName,
-                                                  string Identifier,
-                                                  IEnumerable<string> Parameters) parts)
+                                                  IEnumerable<ParameterTypeSegment> Segments) parts)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(declaringTypeGenericParameterCount);
         ArgumentOutOfRangeException.ThrowIfNegative(methodGenericParameterCount);
@@ -142,19 +138,18 @@ public static partial class StringFormatHelper
                                               out (int DeclaringTypeParameterIndex,
                                                    int MethodTypeParameterIndex,
                                                    string NamespaceQualifiedName,
-                                                   string Identifier,
-                                                   IEnumerable<string> Parameters) parts)
+                                                   IEnumerable<ParameterTypeSegment> Segments) parts)
     {
         ArgumentNullException.ThrowIfNull(parameterType);
 
-        parts = (0, 0, string.Empty, string.Empty, []);
+        parts = (0, 0, string.Empty, []);
 
         if (parameterType.StartsWith(DoubleBacktick, StringComparison.Ordinal))
         {
             if (!TryParseTypeParameterIndex(parameterType[DoubleBacktick.Length..], methodGenericParameterCount, out int MethodTypeParameterIndex))
                 return false;
 
-            parts = (IgnoredValue, MethodTypeParameterIndex, string.Empty, string.Empty, []);
+            parts = (IgnoredValue, MethodTypeParameterIndex, string.Empty, []);
             return true;
         }
 
@@ -163,21 +158,62 @@ public static partial class StringFormatHelper
             if (!TryParseTypeParameterIndex(parameterType[1..], declaringTypeGenericParameterCount, out int DeclaringTypeParameterIndex))
                 return false;
 
-            parts = (DeclaringTypeParameterIndex, IgnoredValue, string.Empty, string.Empty, []);
+            parts = (DeclaringTypeParameterIndex, IgnoredValue, string.Empty, []);
             return true;
         }
 
-        SplitArguments(parameterType, TypeArgumentsStart, TypeArgumentsEnd, out string Head, out List<string> TypeArgumentList);
-
-        if (TrySplitNamespace(Head, out string NamespaceQualifiedName, out string Identifier) &&
-            IdentifierHelper.IsValidIdentifier(Identifier) &&
-            IsValidTypeArgumentList(TypeArgumentList, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth))
+        if (TrySplitNamespace(parameterType, TypeArgumentsStart, out string NamespaceQualifiedName, out string TypeSegments) &&
+            TryParseParameterTypeSegments(TypeSegments, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth, out List<ParameterTypeSegment> SegmentList))
         {
-            parts = (IgnoredValue, IgnoredValue, NamespaceQualifiedName, Identifier, TypeArgumentList);
+            parts = (IgnoredValue, IgnoredValue, NamespaceQualifiedName, SegmentList);
             return true;
         }
 
         return false;
+    }
+
+    private static string ToParameterTypeSegment(ParameterTypeSegment segment,
+                                                 int declaringTypeGenericParameterCount,
+                                                 int methodGenericParameterCount,
+                                                 string parameterName)
+    {
+        ParameterTypeSegment Segment = segment ?? throw new ArgumentException("The collection contains a null element.", parameterName);
+        string Identifier = Segment.Identifier ?? throw new ArgumentException("The identifier of a type segment is null.", parameterName);
+        ThrowIfInvalidIdentifier(Identifier, parameterName);
+
+        List<string> TypeArgumentList = [.. Segment.TypeArguments];
+        ThrowIfContainsNull(TypeArgumentList, parameterName);
+        ThrowIfInvalidTypeArgumentList(TypeArgumentList, declaringTypeGenericParameterCount, methodGenericParameterCount, parameterName);
+
+        return TypeArgumentList.Count > 0
+            ? $"{Identifier}{TypeArgumentsStart}{string.Join(ListSeparator, TypeArgumentList)}{TypeArgumentsEnd}"
+            : Identifier;
+    }
+
+    // The namespace split makes the first type segment the one with type arguments, if any has them, so the rule on the first segment always holds here.
+    private static bool TryParseParameterTypeSegments(string text,
+                                                      int declaringTypeGenericParameterCount,
+                                                      int methodGenericParameterCount,
+                                                      int maxNestingDepth,
+                                                      out List<ParameterTypeSegment> segmentList)
+    {
+        segmentList = [];
+
+        foreach (string SegmentText in SplitList(text, Separator))
+        {
+            SplitArguments(SegmentText, TypeArgumentsStart, TypeArgumentsEnd, out string Identifier, out List<string> TypeArgumentList);
+
+            if (!IdentifierHelper.IsValidIdentifier(Identifier) ||
+                !IsValidTypeArgumentList(TypeArgumentList, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth))
+            {
+                segmentList = [];
+                return false;
+            }
+
+            segmentList.Add(new ParameterTypeSegment(Identifier, TypeArgumentList));
+        }
+
+        return true;
     }
 
     // Type arguments add one level to the nesting depth of the parameter type that contains them, so they are validated with a limit one level lower.

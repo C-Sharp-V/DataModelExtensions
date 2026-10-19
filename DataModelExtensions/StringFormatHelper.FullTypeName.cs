@@ -33,7 +33,7 @@ public static partial class StringFormatHelper
     {
         ArgumentNullException.ThrowIfNull(fullTypeNameText);
 
-        if (TrySplitNamespace(fullTypeNameText, out string Namespace, out string TypeName) &&
+        if (TrySplitNamespace(fullTypeNameText, Backtick, out string Namespace, out string TypeName) &&
             TryParseTypeName(TypeName, out _))
         {
             fullTypeName = new(Namespace, TypeName);

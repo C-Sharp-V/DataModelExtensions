@@ -71,6 +71,19 @@ internal class FullMethodSignatureTest
     [TestCase("System.Array.Copy(System.Byte*,System.Int32[0:,0:][])", "System", "Array", "Copy(System.Byte*,System.Int32[0:,0:][])")]
     [TestCase("System.Collections.Generic.List`1.Fill(`0[0:,0:]@)", "System.Collections.Generic", "List`1", "Fill(`0[0:,0:]@)")]
     [TestCase("A.B.C", "A", "B", "C")]
+    [TestCase("System.List`1.Int32.Parse(System.String)", "System", "List`1.Int32", "Parse(System.String)")]
+    [TestCase("Ns.Money.#cctor", "Ns", "Money", "#cctor")]
+    [TestCase("Ns.Money.op_Implicit(Ns.Money)~System.Decimal", "Ns", "Money", "op_Implicit(Ns.Money)~System.Decimal")]
+    [TestCase("Ns.Money.op_Explicit(System.Decimal)~Ns.Money", "Ns", "Money", "op_Explicit(System.Decimal)~Ns.Money")]
+    [TestCase("Ns.Outer`1.Inner`1.InnerMethod``1(`0,`1,``0,Ns.Outer{`1}.Inner{`0})", "Ns", "Outer`1.Inner`1", "InnerMethod``1(`0,`1,``0,Ns.Outer{`1}.Inner{`0})")]
+    [TestCase("Ns.Outer`1.Inner`1.Deepest.#ctor(`0,`1)", "Ns", "Outer`1.Inner`1.Deepest", "#ctor(`0,`1)")]
+    [TestCase("Ns.Outer`1.OuterMethod(`0,Ns.Outer{`0}.Inner{System.Int32},Ns.Outer{`0}.Inner{`0}.Deepest)", "Ns", "Outer`1", "OuterMethod(`0,Ns.Outer{`0}.Inner{System.Int32},Ns.Outer{`0}.Inner{`0}.Deepest)")]
+    [TestCase("Ns.NonGenericOuter.Nested.M(System.Collections.Generic.Dictionary{System.Int32,System.String}.KeyCollection)", "Ns.NonGenericOuter", "Nested", "M(System.Collections.Generic.Dictionary{System.Int32,System.String}.KeyCollection)")]
+    [TestCase("Ns.Coll`1.System#IDisposable#Dispose", "Ns", "Coll`1", "System#IDisposable#Dispose")]
+    [TestCase("Ns.GenImpl.Ns#IGen#G``1(``0)", "Ns", "GenImpl", "Ns#IGen#G``1(``0)")]
+    [TestCase("Ns.Many`1.System#Collections#Generic#IComparer{System#Int32?}#Compare(System.Nullable{System.Int32},System.Nullable{System.Int32})", "Ns", "Many`1", "System#Collections#Generic#IComparer{System#Int32?}#Compare(System.Nullable{System.Int32},System.Nullable{System.Int32})")]
+    [TestCase("Ns.Many`1.System#IEquatable{System#Collections#Generic#List{T}[,]}#Equals(System.Collections.Generic.List{`0}[0:,0:])", "Ns", "Many`1", "System#IEquatable{System#Collections#Generic#List{T}[,]}#Equals(System.Collections.Generic.List{`0}[0:,0:])")]
+    [TestCase("Ns.Many`1.Ns#Host{System#String}#IInner{T}#Run(`0)", "Ns", "Many`1", "Ns#Host{System#String}#IInner{T}#Run(`0)")]
     public void TestTryParse(string fullMethodSignature, string @namespace, string typeName, string signature)
     {
         bool IsValid = StringFormatHelper.TryParseFullMethodSignature(fullMethodSignature, out FullMethodName Result);
@@ -104,6 +117,13 @@ internal class FullMethodSignatureTest
     [TestCase("System.Collections.Generic.Dictionary`2.Add(`1)", ExpectedResult = true)]
     [TestCase("System.Collections.Generic.Dictionary`2.Add(`2)", ExpectedResult = false)]
     [TestCase("System.Int32.Add(`0)", ExpectedResult = false)]
+    [TestCase("Ns.Outer`1.Inner`1.Run(`1)", ExpectedResult = true)]
+    [TestCase("Ns.Outer`1.Inner`1.Run(`2)", ExpectedResult = false)]
+    [TestCase("Ns.Outer`1.Inner`1.Deepest.Run(`1)", ExpectedResult = true)]
+    [TestCase("Ns.Outer`1.Plain.Inner`2.Run(`2)", ExpectedResult = true)]
+    [TestCase("Ns.Outer`1.Plain.Inner`2.Run(`3)", ExpectedResult = false)]
+    [TestCase("Ns.Money`1.op_Implicit(Ns.Money)~`0", ExpectedResult = true)]
+    [TestCase("Ns.Money.op_Implicit(Ns.Money)~`0", ExpectedResult = false)]
     public bool TestTryParseUsesTypeNameCount(string fullMethodSignature)
         => StringFormatHelper.TryParseFullMethodSignature(fullMethodSignature, out _);
 
@@ -123,13 +143,22 @@ internal class FullMethodSignatureTest
     [TestCase(" System.Int32.Parse(System.String)")]
     [TestCase("System.Int32.Parse(System.String) ")]
     [TestCase("System.Int32`0.Parse(System.String)")]
-    [TestCase("System.List`1.Int32.Parse(System.String)")]
     [TestCase("System.Int32.Parse()")]
     [TestCase("System.Int32.Parse(System.String")]
     [TestCase("System.Int32.Parse(String)")]
     [TestCase("System.Int32.Parse``1(``1)")]
     [TestCase("System.Int32.#ctor``1")]
-    [TestCase("System.Int32.#cctor")]
+    [TestCase("System.Int32.#cctor()")]
+    [TestCase("Ns.Money.op_Implicit(Ns.Money)")]
+    [TestCase("Ns.Money.op_Implicit(Ns.Money)~")]
+    [TestCase("Ns.Money.Parse(System.String)~System.Int32")]
+    [TestCase("Ns.Outer`1.Inner.Run(`1)")]
+    [TestCase("Ns.Outer.Inner`1.Run(`1)")]
+    [TestCase("Ns.Coll`1.IDisposable#Dispose")]
+    [TestCase("Ns.Coll`1.System#IEquatable{`0}#Equals(`0)")]
+    [TestCase(".Parse")]
+    [TestCase("Ns.Type.")]
+    [TestCase(".")]
     public void TestTryParseInvalid(string fullMethodSignature)
     {
         bool IsValid = StringFormatHelper.TryParseFullMethodSignature(fullMethodSignature, out FullMethodName Result);
@@ -168,6 +197,10 @@ internal class FullMethodSignatureTest
     [TestCase("System.Activator.CreateInstance``1")]
     [TestCase("System.Collections.Generic.List`1.Add(`0)")]
     [TestCase("System.Collections.Generic.List`1.ConvertAll``1(System.Converter{`0,``0})")]
+    [TestCase("Ns.Money.#cctor")]
+    [TestCase("Ns.Money.op_Implicit(Ns.Money)~System.Decimal")]
+    [TestCase("Ns.Outer`1.Inner`1.Deepest.#ctor(`0,`1)")]
+    [TestCase("Ns.Many`1.Ns#Host{System#String}#IInner{T}#Run(`0)")]
     public void TestParseThenBuild(string fullMethodSignature)
     {
         bool IsValid = StringFormatHelper.TryParseFullMethodSignature(fullMethodSignature, out FullMethodName Parsed);

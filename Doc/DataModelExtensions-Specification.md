@@ -42,11 +42,26 @@ To implement these extensions, refer to the data model specification document, w
 
 ### Versioning
 
-This is the specification of version 1.3 of the data model extensions. It references version 1.2 of the [data model][data-model-spec].
+This is the specification of version 2.0 of the data model extensions. It references version 2.0 of the [data model][data-model-spec].
 
 Version 1.2 extends `MethodContract.IsInheritDocValid`, which now also accepts `FullMethodName.Empty` as the value of `InheritDoc` (see the [`MethodContract` Extension](#methodcontract-extension) section). Objects that were valid in version 1.1 are still valid.
 
 Version 1.3 supports the method signatures of version 1.2 of the data model, whose parameters can be arrays, pointers and parameters passed by reference. It adds the methods of the [Parameter](#parameter) section, and the methods for array and pointer types of the [Parameter Type](#parameter-type) section. Existing methods accept the new formats wherever the data model allows them, the nesting depth limit also counts array and pointer suffixes (see the [Nesting Depth Limit](#nesting-depth-limit) section), and the rank of arrays is limited to that of .NET (see the [Array Rank Limit](#array-rank-limit) section). Strings and objects that were valid in version 1.2 are still valid, and existing methods return the same results for them.
+
+Version 2.0 supports version 2.0 of the data model: nested types, conversion operators, static constructors, explicit implementations of interface methods, and the `Source` member of preconditions and postconditions. It adds:
++ The `TypeSegment` and `ParameterTypeSegment` records (see the [Type Segment](#type-segment) and [Parameter Type](#parameter-type) sections).
++ The methods of the [Explicit Implementation Name](#explicit-implementation-name) section.
++ The `IsSourceValid` properties of the [`Precondition` Extension](#precondition-extension) and [`Postcondition` Extension](#postcondition-extension), which `IsValid` now also checks.
+
+It changes the following methods, which breaks compatibility:
++ `TryParseTypeName` and `TryParseDeclaringTypeSignature` return a collection of type segments and the total number of type parameters, instead of an identifier and a number of type parameters.
++ `ToTypeName` and `ToDeclaringTypeSignature` take a collection of type segments instead of an identifier and a number of type parameters. The overloads that take a tuple are removed.
++ `TryParseParameterType` returns a collection of type segments instead of an identifier and a collection of type arguments. `ToParameterType` and its tuple overload take the same values.
++ `ToMethodSignature` takes a return type, and `TryParseMethodSignature` returns one. Both accept `#cctor` and explicit implementation names as identifiers.
++ `TryParseFullTypeName`, `TryParseDeclaringTypeSignature` and `TryParseFullMethodSignature` split the namespace qualified name from the type name according to the rule of the data model, instead of at the last dot.
++ The number of type parameters of a declaring type, passed as `declaringTypeGenericParameterCount` or used by the extensions, is the total number of type parameters of the declaring type and of the types that contain it.
+
+Strings that were valid in version 1.3 are still valid, and represent the same namespace, type or method. A `Precondition` or `Postcondition` object that was valid in version 1.3 is still valid, since its `Source` member is `Manual`.
 
 The version number of this specification isn't tied to the version number of the data model. If the data model changes, but the result is not observable as a change in extensions, the version number of the data model extensions stays the same. Updating the referenced version alone does not change the version of this specification.
 
@@ -71,10 +86,10 @@ Future versions of the specification must update the version number as follows:
 | `IsSignatureValid` | `Boolean` | Validates member `Signature` of the `FullMethodName` class using the `TryParseMethodSignature` method (see note below). |
 | `IsValid` | `Boolean` | Validates the entire instance of the `FullMethodName` class. |
 
-Note: a method signature cannot be validated in isolation because it may refer to type parameters of the declaring type. Therefore, this property uses `int.MaxValue` as the number of type parameters for the declaring type, and a method is provided for when this count is known:
+Note: a method signature cannot be validated in isolation because it may refer to type parameters of the declaring type, or of the types that contain it. Therefore, this property uses `int.MaxValue` as the number of type parameters for the declaring type, and a method is provided for when this count is known:
 + `bool IsSignatureValidForDeclaringType(int declaringTypeGenericParameterCount)` transfers the call to `TryParseMethodSignature` with the provided `declaringTypeGenericParameterCount`.
 + This method does not test `declaringTypeGenericParameterCount` itself: if it is less than zero, `TryParseMethodSignature` throws `ArgumentOutOfRangeException`.
-+ `IsValid` returns `true` only if `IsNamespaceValid` and `IsTypeNameValid` are `true`, and `IsSignatureValidForDeclaringType` returns `true` for the number of type parameters that `TryParseTypeName` gets from `TypeName`. As a result, `IsSignatureValid` can be `true` while `IsValid` is `false`, even though `IsNamespaceValid` and `IsTypeNameValid` are also `true`.
++ `IsValid` returns `true` only if `IsNamespaceValid` and `IsTypeNameValid` are `true`, and `IsSignatureValidForDeclaringType` returns `true` for the total number of type parameters, `GenericParameterCount`, that `TryParseTypeName` gets from `TypeName`. As a result, `IsSignatureValid` can be `true` while `IsValid` is `false`, even though `IsNamespaceValid` and `IsTypeNameValid` are also `true`.
 
 ### `Precondition` Extension
 
@@ -82,7 +97,10 @@ Note: a method signature cannot be validated in isolation because it may refer t
 | ------------- | ---- | ------- |
 | `IsConditionEmpty` | `Boolean` | Checks whether member `Condition` of the `Precondition` class is the empty string. |
 | `IsExceptionValid` | `Boolean` | Validates member `Exception` of the `Precondition` class. |
+| `IsSourceValid` | `Boolean` | Validates member `Source` of the `Precondition` class (see note below). |
 | `IsValid` | `Boolean` | Validates the entire instance of the `Precondition` class. |
+
+Note: `IsSourceValid` returns `true` if the number of `Source` is that of a value of the `ConditionSource` enum, `Manual`, `Declared` or `Inferred`, otherwise it returns `false`. Such a value can be obtained by deserializing a JSON number, or by a conversion in code. How the source of a condition is used is outside the scope of these extensions.
 
 Note: the condition can only be validated in the more general context of the program that uses it. Instead of trying to validate only part of it -- whether it is syntactically correct for instance -- we leave that to analyzers and compilers. However, if `IsConditionEmpty` is `true`, then the instance is invalid.
 
@@ -93,7 +111,10 @@ Note: since there is no requirement on the content of the `Description` member, 
 | Property Name | Type | Comment |
 | ------------- | ---- | ------- |
 | `IsConditionEmpty` | `Boolean` | Checks whether member `Condition` of the `Postcondition` class is the empty string. |
+| `IsSourceValid` | `Boolean` | Validates member `Source` of the `Postcondition` class, as for the `Precondition` class. |
 | `IsValid` | `Boolean` | Validates the entire instance of the `Postcondition` class. |
+
+Note: `IsSourceValid` returns `true` for `ConditionSource.Inferred`, which the data model considers valid for a postcondition even though it does not occur in practice.
 
 Note: the condition can only be validated in the more general context of the program that uses it. Instead of trying to validate only part of it -- whether it is syntactically correct for instance -- we leave that to analyzers and compilers. However, if `IsConditionEmpty` is `true`, then the instance is invalid.
 
@@ -110,7 +131,7 @@ Note: since there is no requirement on the content of the `Description` member, 
 | `IsExceptionsValid` | `Boolean` | Validates member `Exceptions` of the `MethodContract` class. The empty list is valid. |
 | `IsValid` | `Boolean` | Validates the entire instance of the `MethodContract` class (see note below). |
 
-Note: a method signature cannot be validated in isolation because it may refer to type parameters of the declaring type. The same goes for `IsValid` when validating the entire `MethodContract` object. Therefore, these properties use `int.MaxValue` as the number of type parameters for the declaring type, and two methods are provided for when this count is known (when validating a `TypeContract` object, for instance):
+Note: a method signature cannot be validated in isolation because it may refer to type parameters of the declaring type, or of the types that contain it. The same goes for `IsValid` when validating the entire `MethodContract` object. Therefore, these properties use `int.MaxValue` as the number of type parameters for the declaring type, and two methods are provided for when this count is known (when validating a `TypeContract` object, for instance):
 + `bool IsSignatureValidForDeclaringType(int declaringTypeGenericParameterCount)` transfers the call to `TryParseMethodSignature` with the provided `declaringTypeGenericParameterCount`.
 + `bool IsValidForDeclaringType(int declaringTypeGenericParameterCount)` performs the same checks as the `IsValid` property except for using `IsSignatureValidForDeclaringType` to validate the `Signature` member.
 + `IsSignatureValidForDeclaringType` does not test `declaringTypeGenericParameterCount` itself: if it is less than zero, `TryParseMethodSignature` throws `ArgumentOutOfRangeException`.
@@ -134,7 +155,7 @@ Note about duplicates: they are allowed in the `Preconditions`, `Postconditions`
 | `IsMethodsValid` | `Boolean` | Validates member `Methods` of the `TypeContract` class (see note below). The empty list is valid. |
 | `IsValid` | `Boolean` | Validates the entire instance of the `TypeContract` class. |
 
-Note: `IsMethodsValid` is a special case. It calls `TryParseDeclaringTypeSignature` on the `Signature` member to obtain the number of type parameters of the declaring type. If `Signature` is valid, each item in `Methods` is validated using the `MethodContract.IsValidForDeclaringType` method with this number. Otherwise, each item is validated without this information, using the `MethodContract.IsValid` property. `TypeContract.IsValid` returns `false` if `Signature` is invalid, and therefore always validates items using `MethodContract.IsValidForDeclaringType`.
+Note: `IsMethodsValid` is a special case. It calls `TryParseDeclaringTypeSignature` on the `Signature` member to obtain the total number of type parameters of the declaring type and of the types that contain it, `GenericParameterCount`. If `Signature` is valid, each item in `Methods` is validated using the `MethodContract.IsValidForDeclaringType` method with this number. Otherwise, each item is validated without this information, using the `MethodContract.IsValid` property. `TypeContract.IsValid` returns `false` if `Signature` is invalid, and therefore always validates items using `MethodContract.IsValidForDeclaringType`.
 
 Note: `IsSignatureValid` can be used to check an instance of `TypeContract` in isolation, but, when part of a namespace contract, the namespace qualified name in the namespace contract and in the type signature must match. For this purpose two dedicated methods are provided:
 + `bool IsSignatureValidForNamespace(string namespaceQualifiedName)` calls `TryParseDeclaringTypeSignature`. It returns `false` if the call returns `false`, or if the provided namespace qualified name and the one parsed do not match, using ordinal string comparison. Otherwise it returns `true`. The method does not check if the `namespaceQualifiedName` parameter is a valid name.
@@ -178,6 +199,10 @@ When parsing a number of type parameters, or the index of a type parameter, afte
 
 Note: these rules give each count or index a single representation, which ensures that building a string and parsing it are inverse operations.
 
+In every method of the string format helper, `declaringTypeGenericParameterCount` is the total number of type parameters of the declaring type and of all the types that contain it, as defined in the same section of the data model specification. An index after one backtick is valid only if it is less than this total. For a declaring type whose type name is parsed with `TryParseTypeName` or `TryParseDeclaringTypeSignature`, this total is the `GenericParameterCount` value that these methods return.
+
+The total number of type parameters of a type name is limited to `int.MaxValue`, so that it can be passed as `declaringTypeGenericParameterCount`. A type name whose total exceeds this value is not valid, even though each of its counts fits in a C# `int` as required by the data model.
+
 ### Namespace Qualified Name
 
 `string ToNamespaceQualifiedName(IEnumerable<string> parts)` returns a namespace qualified name from a collection of strings.
@@ -192,22 +217,51 @@ Note: these rules give each count or index a single representation, which ensure
 
 Methods `ToNamespaceQualifiedName` and `TryParseNamespaceQualifiedName` are inverses of each other. Calling both methods in sequence for a valid namespace qualified name returns the original value.
 
+### Type Segment
+
+A type segment, as defined in the *Type Name* section of the [data model specification][data-model-spec], is the part of a type name that names one type: the type itself, or one of the types that contain it. It is represented by the `TypeSegment` record, in the `CSharpV.Models` namespace:
+
+`public record TypeSegment(string Identifier, int GenericParameterCount)`
+
+| Property Name | Type | Comment |
+| ------------- | ---- | ------- |
+| `Identifier` | `String` | The identifier of the type. |
+| `GenericParameterCount` | `Int32` | The number of type parameters that the type declares, not including those of the types that contain it. Zero if the type declares no type parameters. |
+
+The record does not validate its values. The methods that take type segments as arguments validate them, as specified for each method.
+
 ### Type Name
 
-`string ToTypeName(string identifier, int genericParameterCount)` returns a type name from an identifier and a number of type parameters.
-+ The identifier must not be `null`, otherwise the method throws `ArgumentNullException`.
-+ The identifier must be a valid identifier (validated using the `IsValidIdentifier` method), otherwise the method throws `ArgumentException`.
-+ The number of type parameters must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
-+ If the number of type parameters is zero, the type name does not include a number of type parameters.
+`string ToTypeName(IEnumerable<TypeSegment> segments)` returns a type name from a collection of type segments, from the outermost containing type to the type itself.
++ `segments` must not be `null`, otherwise the method throws `ArgumentNullException`.
++ The collection must contain at least one element, otherwise the method throws `ArgumentException`.
++ No element in the collection can be `null`, otherwise the method throws `ArgumentException`.
++ The `Identifier` of each element must not be `null` and must be a valid identifier (validated using the `IsValidIdentifier` method), otherwise the method throws `ArgumentException`.
++ The `GenericParameterCount` of each element must be greater than or equal to zero, otherwise the method throws `ArgumentException`.
++ If the collection contains more than one element, the `GenericParameterCount` of the first element must be greater than zero, otherwise the method throws `ArgumentException`.
++ The sum of the `GenericParameterCount` values must not exceed `int.MaxValue`, otherwise the method throws `ArgumentException`.
++ The type name is the type segments, separated by dots. Each type segment is its `Identifier`, followed, if its `GenericParameterCount` is greater than zero, by a backtick and that number.
 
-`string ToTypeName((string Identifier, int GenericParameterCount) parts)` is a shortcut to the method above that returns the same result after deconstructing `parts`.
-
-`bool TryParseTypeName(string typeName, out (string Identifier, int GenericParameterCount) parts)` gets an identifier and a number of type parameters from a type name.
+`bool TryParseTypeName(string typeName, out (IEnumerable<TypeSegment> Segments, int GenericParameterCount) parts)` gets a collection of type segments, and the total number of type parameters, from a type name.
 + `typeName` must not be `null`, otherwise the method throws `ArgumentNullException`.
-+ The method returns `false` if the string is not a valid type name, otherwise it returns `true` and fills `parts` with the parsed values.
-+ `GenericParameterCount` is zero if the type name does not include a number of type parameters.
++ The method returns `false` if the string is not a valid type name, otherwise it returns `true` and fills `parts` with the parsed values. In particular, the method returns `false` if the type name has more than one type segment and the first one does not include a number of type parameters.
++ The method returns `false` if the total number of type parameters exceeds `int.MaxValue`.
++ If the method returns `true`, `Segments` contains the type segments in the order in which they appear, from the outermost containing type to the type itself. The `GenericParameterCount` of a type segment is zero if it does not include a number of type parameters.
++ If the method returns `true`, `GenericParameterCount` is the sum of the `GenericParameterCount` values of the type segments, which is the total number of type parameters of the type and of the types that contain it.
 
-Methods `ToTypeName` and `TryParseTypeName` are inverses of each other. Calling both methods in sequence for a valid type name returns the original value.
+Examples:
+
+| Type name | `Segments` | `GenericParameterCount` |
+| --------- | ---------- | ----------------------- |
+| `Nested` | (`Nested`, 0) | 0 |
+| ```List`1``` | (`List`, 1) | 1 |
+| ```Outer`1.Inner`1``` | (`Outer`, 1), (`Inner`, 1) | 2 |
+| ```Outer`2.Plain``` | (`Outer`, 2), (`Plain`, 0) | 2 |
+| ```Outer.Inner`1``` | The method returns `false`. | |
+
+Methods `ToTypeName` and `TryParseTypeName` are inverses of each other:
++ For a collection for which `ToTypeName` returns a string, `TryParseTypeName` called on that string returns `true` and type segments equal to the original ones, in the same order.
++ For a string for which `TryParseTypeName` returns `true`, `ToTypeName` called with the resulting `Segments` returns the original string.
 
 ### Full Type Name
 
@@ -225,9 +279,15 @@ Given a `FullTypeName` object, the full type name is a string, made from `Namesp
 
 `fullTypeNameText` must not be `null`, otherwise the method throws `ArgumentNullException`.
 
-The method locates the last dot in the full type name. If no dot is found, the method returns `false`, otherwise it splits the string around that dot:
-+ The left part is called the namespace name. This string is checked with `TryParseNamespaceQualifiedName`. The method returns `false` if the check fails.
-+ The right part is called the type name. This string is checked with `TryParseTypeName`. The method returns `false` if the check fails.
+The method splits the full type name into a namespace name and a type name, according to the rule of the *Type Name* section of the [data model specification][data-model-spec]. This split is called the *namespace split* and is performed as follows:
++ The string is divided into parts at each dot.
++ If a part contains a backtick, the type name starts at the first such part. Otherwise, the type name is the last part.
++ The type name is made of the parts from where it starts to the end, separated by dots. The namespace name is made of the parts before it, separated by dots.
++ If there is no part before the type name, which happens when the string contains no dot or when its first part contains a backtick, the method returns `false`.
+
+The namespace name and the type name are then checked:
++ The namespace name is checked with `TryParseNamespaceQualifiedName`. The method returns `false` if the check fails.
++ The type name is checked with `TryParseTypeName`. The method returns `false` if the check fails.
 
 When the method returns `true` the `FullTypeName` object is initialized as follows:
 + `Namespace` is set to the namespace name.
@@ -235,7 +295,19 @@ When the method returns `true` the `FullTypeName` object is initialized as follo
 
 When the method returns `false` the `fullTypeName` parameter is initialized with all members set to the empty string.
 
-Example: in ``System.Collections.Generic.List`1`` the namespace name is `System.Collections.Generic` and the type name is ``List`1``.
+Examples:
+
+| Full type name | Namespace name | Type name |
+| -------------- | -------------- | --------- |
+| ```System.Collections.Generic.List`1``` | `System.Collections.Generic` | ```List`1``` |
+| ```Ns.Outer`1.Inner`1``` | `Ns` | ```Outer`1.Inner`1``` |
+| `Ns.NonGenericOuter.Nested` | `Ns.NonGenericOuter` | `Nested` |
+| ```Ns.NonGenericOuter.Outer`1.Plain``` | `Ns.NonGenericOuter` | ```Outer`1.Plain``` |
+| ```Ns.Plain.Inner`1``` | `Ns.Plain` | ```Inner`1``` |
+
+Note: as in the data model, the namespace split does not tell a containing type that declares no type parameters from a namespace. In `Ns.NonGenericOuter.Nested`, `NonGenericOuter` is part of the namespace name whether it is a namespace or a type.
+
+Note: the namespace split gives a single result for each string, and `TryParseTypeName` rejects a type name with more than one type segment whose first one does not include a number of type parameters. As a result, a valid `FullTypeName` object has a single representation as a full type name, and no other valid `FullTypeName` object has the same representation.
 
 Note: `TryParseDeclaringTypeSignature` accepts the same strings as `TryParseFullTypeName` and performs the same validation. Only the returned values differ.
 
@@ -245,31 +317,103 @@ Methods `ToFullTypeName` and `TryParseFullTypeName` are inverses of each other:
 
 ### Method Signature
 
-`string ToMethodSignature(string identifier, int methodGenericParameterCount, IEnumerable<string> parameters, int declaringTypeGenericParameterCount)` returns a method signature from an identifier, a number of type parameters and a collection of parameters. The number of type parameters of the declaring type is not part of the signature; it is only used to validate `parameters`.
-+ `identifier` and `parameters` must not be `null`, otherwise the method throws `ArgumentNullException`.
-+ The identifier must be either a valid identifier (validated using the `IsValidIdentifier` method) or `#ctor`, otherwise the method throws `ArgumentException`.
+In this section, the *identifier* of a method signature is its method identifier part, as defined in the *Method Signature* section of the [data model specification][data-model-spec]. It is one of:
++ A valid identifier, validated using the `IsValidIdentifier` method.
++ `#ctor` or `#cctor`.
++ An explicit implementation name, validated using the `TryParseExplicitImplementationName` method. See the [Explicit Implementation Name](#explicit-implementation-name) section.
+
+A *conversion operator identifier* is one of the valid identifiers `op_Implicit`, `op_Explicit` and `op_CheckedExplicit`, compared with ordinal string comparison. An explicit implementation name is never a conversion operator identifier, even if its method identifier is one of these.
+
+`string ToMethodSignature(string identifier, int methodGenericParameterCount, IEnumerable<string> parameters, string returnType, int declaringTypeGenericParameterCount)` returns a method signature from an identifier, a number of type parameters, a collection of parameters and, for a conversion operator, a return type. The number of type parameters of the declaring type is not part of the signature; it is only used to validate `parameters` and `returnType`.
++ `identifier`, `parameters` and `returnType` must not be `null`, otherwise the method throws `ArgumentNullException`.
++ The identifier must be valid, as defined above, otherwise the method throws `ArgumentException`.
 + `methodGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
-+ `methodGenericParameterCount` must be zero if the identifier is `#ctor`, otherwise the method throws `ArgumentException`.
++ `methodGenericParameterCount` must be zero if the identifier is `#ctor` or `#cctor`, otherwise the method throws `ArgumentException`.
 + If `methodGenericParameterCount` is zero, the method signature does not include a number of type parameters.
-+ The `parameters` collection can be empty.
++ The `parameters` collection can be empty. It must be empty if the identifier is `#cctor`, otherwise the method throws `ArgumentException`.
 + `declaringTypeGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
 + No element in `parameters` can be `null`, otherwise the method throws `ArgumentException`.
 + All elements in `parameters` must be valid parameters, otherwise the method throws `ArgumentException`. An element is valid if `TryParseParameter` returns `true` for it with the values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`.
++ If the identifier is a conversion operator identifier, `returnType` must be a valid parameter type for the values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, as defined in the [Parameter Type](#parameter-type) section, otherwise the method throws `ArgumentException`. The method signature then ends with a tilde (`~`) followed by `returnType`.
++ If the identifier is not a conversion operator identifier, `returnType` must be the empty string, otherwise the method throws `ArgumentException`.
 
-`string ToMethodSignature((string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters) parts, int declaringTypeGenericParameterCount)` is a shortcut to the method above that returns the same result after deconstructing `parts`.
+`string ToMethodSignature((string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters, string ReturnType) parts, int declaringTypeGenericParameterCount)` is a shortcut to the method above that returns the same result after deconstructing `parts`.
 
-`bool TryParseMethodSignature(string methodSignature, int declaringTypeGenericParameterCount, out (string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters) parts)` gets an identifier, a number of type parameters and a collection of parameters from a method signature.
+`bool TryParseMethodSignature(string methodSignature, int declaringTypeGenericParameterCount, out (string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters, string ReturnType) parts)` gets an identifier, a number of type parameters, a collection of parameters and a return type from a method signature.
 + `methodSignature` must not be `null`, otherwise the method throws `ArgumentNullException`.
-+ `declaringTypeGenericParameterCount` represents the number of type parameters for the enclosing declaring type. It must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
++ `declaringTypeGenericParameterCount` represents the total number of type parameters of the declaring type and of the types that contain it. It must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
 + The method returns `false` if the string is not a valid method signature, otherwise it returns `true` and fills `parts` with the parsed values.
++ The identifier ends before the first occurrence of two backticks, a left parenthesis or a tilde, whichever comes first, or at the end of the string if there is none. The method returns `false` if the identifier is not valid, as defined above.
 + `MethodGenericParameterCount` is zero if the method signature does not include a number of type parameters.
 + The method returns `false` if the string contains parentheses `()` but no parameters in `Parameters`.
-+ The method returns `false` if the identifier part is `#ctor` but the number of type parameters (as returned in `MethodGenericParameterCount`) is not zero.
++ Parameters are separated by the commas that are not between curly brackets or square brackets. The other commas belong to the type arguments of a parameter type, to the dimensions of an array, or to the type arguments of an implemented interface.
++ The method returns `false` if the identifier is `#ctor` or `#cctor` but the number of type parameters (as returned in `MethodGenericParameterCount`) is not zero, or if the identifier is `#cctor` and the string contains parentheses.
 + A method signature is valid only if `TryParseParameter` returns `true` for each of its parameters, with the value of `declaringTypeGenericParameterCount` and the number of type parameters found in the signature.
++ If the identifier is a conversion operator identifier, the method returns `false` unless the string ends with a tilde followed by a return type, after the parameters if any. The return type is valid only if it is a valid parameter type for the value of `declaringTypeGenericParameterCount` and the number of type parameters found in the signature. In particular, it cannot end with an at sign.
++ If the identifier is not a conversion operator identifier, the method returns `false` if the string contains a tilde.
++ If the method returns `true`, `ReturnType` is the string after the tilde, or the empty string if there is none.
 
-Example: for the method signature `Fill(System.Int32[],System.Double[0:,0:]@)`, `Parameters` contains `System.Int32[]` and `System.Double[0:,0:]@`.
+Examples:
+
+| Method signature | `Identifier` | `MethodGenericParameterCount` | `Parameters` | `ReturnType` |
+| ---------------- | ------------ | ----------------------------- | ------------ | ------------ |
+| `Fill(System.Int32[],System.Double[0:,0:]@)` | `Fill` | 0 | `System.Int32[]`, `System.Double[0:,0:]@` | Empty |
+| ```Run``1(`0,`1,``0)``` | `Run` | 1 | `` `0``, `` `1``, ``` ``0``` | Empty |
+| `#cctor` | `#cctor` | 0 | None | Empty |
+| `op_Implicit(Ns.Money)~System.Decimal` | `op_Implicit` | 0 | `Ns.Money` | `System.Decimal` |
+| `System#IDisposable#Dispose` | `System#IDisposable#Dispose` | 0 | None | Empty |
+| ```Ns#IGen#G``1(``0)``` | `Ns#IGen#G` | 1 | ``` ``0``` | Empty |
+| ```System#Collections#Generic#IComparer{System#Int32?}#Compare(System.Nullable{System.Int32},System.Nullable{System.Int32})``` | ```System#Collections#Generic#IComparer{System#Int32?}#Compare``` | 0 | `System.Nullable{System.Int32}`, `System.Nullable{System.Int32}` | Empty |
+
+In the second example, `declaringTypeGenericParameterCount` must be at least 2, as for a method of `Outer<T>.Inner<U>`.
+
+Note: the explicit implementation name of a method is never followed by a return type, even if its method identifier is `op_Implicit`, `op_Explicit` or `op_CheckedExplicit`, as specified in the data model. For instance, ```Ns#IConv{T}#op_Implicit(`0)~System.Int32``` is invalid. The implemented interface also cannot contain a backtick, a parenthesis or a tilde, so the rule above that locates the end of the identifier is not affected by explicit implementation names.
 
 Methods `ToMethodSignature` and `TryParseMethodSignature` are inverses of each other. Calling both methods in sequence for a valid method signature, with the same value of `declaringTypeGenericParameterCount`, returns the original value.
+
+### Explicit Implementation Name
+
+An explicit implementation name, as defined in the *Explicit Interface Implementations* section of the [data model specification][data-model-spec], is the name of an implemented interface, followed by a number sign (`#`) and the identifier of the implemented method. The interface name uses its own encoding, called the *interface encoding* below, which differs from that of parameter types.
+
+`bool IsValidInterfaceName(string interfaceName)` returns `true` if the string is a valid interface name in the interface encoding, otherwise it returns `false`.
++ `interfaceName` must not be `null`, otherwise the method throws `ArgumentNullException`.
++ A valid interface name is a named type, as defined below, without suffixes.
+
+A string is a valid type in the interface encoding if it is a base type followed by zero or more suffixes, according to the data model specification, and the following rules:
++ A base type that is a single valid identifier, without number signs and without type arguments, is a type parameter. Its name is not checked against the type parameters of the declaring type, which are not known: any valid identifier is accepted, including `nint` and `nuint`.
++ Any other base type is a named type. It is divided into parts at each number sign that is not between curly brackets. Each part is a valid identifier, optionally followed by type arguments between curly brackets, separated by commas that are not between nested curly brackets or square brackets. Each type argument is itself a valid type in the interface encoding.
++ The namespace qualified name and the type segments of a named type are divided with the namespace split, as specified in the [Full Type Name](#full-type-name) section, where a part that has type arguments plays the role of a part that contains a backtick. As a result, the type name starts at the first part that has type arguments, or is the last part if none does, and a named type is invalid if there is no part before its type name. In particular, a named type in the global namespace, such as `List{T}`, is invalid.
++ A suffix is either a question mark (`?`), or an array suffix: `[]`, or a left square bracket, *n* - 1 commas and a right square bracket, for an array of rank *n*. The rank must not exceed the maximum rank, as specified in the [Array Rank Limit](#array-rank-limit) section.
++ The string contains no whitespace, and curly brackets with no type argument between them are invalid.
++ The nesting depth of the type must not exceed `MaxNestingDepth`, as specified in the [Nesting Depth Limit](#nesting-depth-limit) section.
+
+Note: the data model does not check whether the type before a question mark is a value type. Neither does this method: for instance, `System#IEquatable{System#String?}` is a valid interface name.
+
+`string ToExplicitImplementationName(string interfaceName, string identifier)` returns an explicit implementation name from an interface name and a method identifier.
++ `interfaceName` and `identifier` must not be `null`, otherwise the method throws `ArgumentNullException`.
++ `interfaceName` must be a valid interface name (validated using the `IsValidInterfaceName` method), otherwise the method throws `ArgumentException`.
++ The identifier must be a valid identifier (validated using the `IsValidIdentifier` method), otherwise the method throws `ArgumentException`.
++ The explicit implementation name is `interfaceName`, followed by a number sign, followed by `identifier`.
+
+`string ToExplicitImplementationName((string InterfaceName, string Identifier) parts)` is a shortcut to the method above that returns the same result after deconstructing `parts`.
+
+`bool TryParseExplicitImplementationName(string explicitImplementationName, out (string InterfaceName, string Identifier) parts)` gets an interface name and a method identifier from an explicit implementation name.
++ `explicitImplementationName` must not be `null`, otherwise the method throws `ArgumentNullException`.
++ The method locates the last number sign in the string. If none is found, the method returns `false`, otherwise it splits the string around that number sign: the left part is the interface name, and the right part is the identifier.
++ The method returns `false` if the interface name is not valid (validated using the `IsValidInterfaceName` method), or if the identifier is not a valid identifier (validated using the `IsValidIdentifier` method). Otherwise it returns `true` and fills `parts` with these values.
+
+Examples:
+
+| Explicit implementation name | `InterfaceName` | `Identifier` |
+| ---------------------------- | --------------- | ------------ |
+| `System#IDisposable#Dispose` | `System#IDisposable` | `Dispose` |
+| `System#Collections#Generic#IComparer{System#Collections#Generic#KeyValuePair{System#Int32,T}}#Compare` | `System#Collections#Generic#IComparer{System#Collections#Generic#KeyValuePair{System#Int32,T}}` | `Compare` |
+| ```System#IEquatable{System#Collections#Generic#List{T}[,]}#Equals``` | ```System#IEquatable{System#Collections#Generic#List{T}[,]}``` | `Equals` |
+| ```Ns#Host{System#String}#IInner{T}#Run``` | ```Ns#Host{System#String}#IInner{T}``` | `Run` |
+
+Note: the last number sign always separates the interface name from the identifier, because the identifier contains no number sign, and the number signs in the type arguments of the interface come before it.
+
+Methods `ToExplicitImplementationName` (the tuple version) and `TryParseExplicitImplementationName` are inverses of each other. Calling both methods in sequence for a valid explicit implementation name returns the original value.
 
 ### Parameter
 
@@ -285,7 +429,7 @@ A parameter, as defined in the *Parameters* section of the [data model specifica
 
 `bool TryParseParameter(string parameter, int declaringTypeGenericParameterCount, int methodGenericParameterCount, out (string ParameterType, bool IsByReference) parts)` gets a parameter type and an indication of whether the parameter is passed by reference from a parameter.
 + `parameter` must not be `null`, otherwise the method throws `ArgumentNullException`.
-+ `declaringTypeGenericParameterCount` and `methodGenericParameterCount` represent the number of type parameters for the enclosing declaring type, and the method, respectively. They must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
++ `declaringTypeGenericParameterCount` and `methodGenericParameterCount` represent the total number of type parameters of the declaring type and of the types that contain it, and the number of type parameters of the method, respectively. They must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
 + The method returns `false` if the string is not a valid parameter, otherwise it returns `true` and fills `parts` with the parsed values.
 + A parameter is valid only if the string without its final at sign, if any, is a valid parameter type for the values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`. As a consequence, the method returns `false` if the string contains more than one at sign, or an at sign anywhere else than at the end.
 + If the method returns `true`, `ParameterType` is the string without its final at sign, if any, and `IsByReference` is `true` if and only if the string ends with an at sign.
@@ -315,33 +459,47 @@ Parameter types without suffix can be generated or parsed using the methods belo
 `string ToMethodParameterType(int typeParameterIndex, int methodGenericParameterCount)` returns the parameter type that refers to a type parameter of the method.
 + The index must be greater than or equal to zero, and less than `methodGenericParameterCount`, otherwise the method throws `ArgumentOutOfRangeException`.
 
-`string ToParameterType(string namespaceQualifiedName, string identifier, IEnumerable<string> parameters, int declaringTypeGenericParameterCount, int methodGenericParameterCount)` returns a parameter type from a namespace qualified name, an identifier and a collection of type arguments.
-+ The namespace qualified name must be valid, otherwise the method throws `ArgumentException`.
-+ `namespaceQualifiedName`, `identifier` and `parameters` must not be `null`, otherwise the method throws `ArgumentNullException`.
-+ The identifier must be a valid identifier (validated using the `IsValidIdentifier` method), otherwise the method throws `ArgumentException`.
-+ The `parameters` collection can be empty.
-+ `declaringTypeGenericParameterCount` and `methodGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
-+ No element in `parameters` can be `null`, otherwise the method throws `ArgumentException`.
-+ All elements in `parameters` must be valid parameter types for the same values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, otherwise the method throws `ArgumentException`. Elements can be array or pointer types.
-+ The nesting depth of the resulting parameter type must not exceed `MaxNestingDepth`, otherwise the method throws `ArgumentException`. See the [Nesting Depth Limit](#nesting-depth-limit) section.
+A named type, as opposed to a type parameter, is written as a namespace qualified name followed by one or more type segments, each with optional type arguments. One such type segment is represented by the `ParameterTypeSegment` record, in the `CSharpV.Models` namespace:
 
-`string ToParameterType((int TypeParameterIndex, int DeclaringTypeGenericParameterCount, int MethodGenericParameterCount, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) parts)` is a shortcut to one of the three methods above that returns the same result after deconstructing `parts`, according to the rules below:
+`public record ParameterTypeSegment(string Identifier, IEnumerable<string> TypeArguments)`
+
+| Property Name | Type | Comment |
+| ------------- | ---- | ------- |
+| `Identifier` | `String` | The identifier of the type. |
+| `TypeArguments` | `IEnumerable<String>` | The type arguments of the type parameters that the type declares, each one a parameter type. Empty if the type declares no type parameters. |
+
+The record does not validate its values, except that a `null` value of `TypeArguments` is replaced by an empty collection. Two instances are equal if their `Identifier` values are equal, using ordinal string comparison, and their `TypeArguments` contain equal elements in the same order, using ordinal string comparison.
+
+`string ToParameterType(string namespaceQualifiedName, IEnumerable<ParameterTypeSegment> segments, int declaringTypeGenericParameterCount, int methodGenericParameterCount)` returns a parameter type from a namespace qualified name and a collection of type segments, from the outermost containing type to the type itself.
++ `namespaceQualifiedName` and `segments` must not be `null`, otherwise the method throws `ArgumentNullException`.
++ The namespace qualified name must be valid, otherwise the method throws `ArgumentException`.
++ `declaringTypeGenericParameterCount` and `methodGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
++ The collection must contain at least one element, otherwise the method throws `ArgumentException`.
++ No element in the collection can be `null`, otherwise the method throws `ArgumentException`.
++ The `Identifier` of each element must not be `null` and must be a valid identifier (validated using the `IsValidIdentifier` method), otherwise the method throws `ArgumentException`.
++ No type argument of an element can be `null`, and all must be valid parameter types for the same values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, otherwise the method throws `ArgumentException`. Type arguments can be array or pointer types.
++ If the collection contains more than one element, the `TypeArguments` of the first element must not be empty, otherwise the method throws `ArgumentException`.
++ The nesting depth of the resulting parameter type must not exceed `MaxNestingDepth`, otherwise the method throws `ArgumentException`. See the [Nesting Depth Limit](#nesting-depth-limit) section.
++ The parameter type is `namespaceQualifiedName`, followed by a dot, followed by the type segments separated by dots. Each type segment is its `Identifier`, followed, if its `TypeArguments` is not empty, by a left curly bracket, the type arguments separated by commas, and a right curly bracket.
+
+`string ToParameterType((int TypeParameterIndex, int DeclaringTypeGenericParameterCount, int MethodGenericParameterCount, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) parts)` is a shortcut to one of `ToDeclaringTypeParameterType`, `ToMethodParameterType`, or the overload of `ToParameterType` that takes a collection of type segments, that returns the same result after deconstructing `parts`, according to the rules below:
 + If `TypeParameterIndex` is greater than or equal to zero after deconstruction, one of the following methods is used:
   * `ToDeclaringTypeParameterType` if `DeclaringTypeGenericParameterCount` is greater than zero.
   * `ToMethodParameterType` if `MethodGenericParameterCount` is greater than zero.
   * If one of `DeclaringTypeGenericParameterCount` or `MethodGenericParameterCount` is greater than zero, and the other is not, the actual value of the other count is ignored, even if negative.
   * If neither is greater than zero, or both are, this method throws `ArgumentException`. The caller decides whether `TypeParameterIndex` applies to a type parameter of the declaring type, or the method, by selecting which of `DeclaringTypeGenericParameterCount` or `MethodGenericParameterCount` is greater than zero.
-+ Otherwise, the overload for `ToParameterType` taking `namespaceQualifiedName` as its first parameter is used, with the values of `DeclaringTypeGenericParameterCount` and `MethodGenericParameterCount`.
++ Otherwise, the overload of `ToParameterType` that takes a collection of type segments is used, with the values of `NamespaceQualifiedName`, `Segments`, `DeclaringTypeGenericParameterCount` and `MethodGenericParameterCount`.
 
-`bool TryParseParameterType(string parameterType, int declaringTypeGenericParameterCount, int methodGenericParameterCount, out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) parts)` gets a type parameter index, or a namespace qualified name, an identifier and a collection of type arguments, from a parameter type.
+`bool TryParseParameterType(string parameterType, int declaringTypeGenericParameterCount, int methodGenericParameterCount, out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) parts)` gets a type parameter index, or a namespace qualified name and a collection of type segments, from a parameter type.
 + `parameterType` must not be `null`, otherwise the method throws `ArgumentNullException`.
-+ `declaringTypeGenericParameterCount` and `methodGenericParameterCount` represent the number of type parameters for the enclosing declaring type, and the method, respectively. They must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
++ `declaringTypeGenericParameterCount` and `methodGenericParameterCount` represent the total number of type parameters of the declaring type and of the types that contain it, and the number of type parameters of the method, respectively. They must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
 + The method returns `false` if the string is not a valid parameter type, or if it is an array or pointer type, otherwise it returns `true` and fills `parts` with the parsed values.
-+ The method returns `false` if the string contains curly brackets `{}` but no type arguments in `Parameters`.
++ A named type is divided into parts at each dot that is not between curly brackets. The namespace qualified name and the type segments are then divided with the namespace split, as specified in the [Full Type Name](#full-type-name) section, where a part that has type arguments plays the role of a part that contains a backtick: the type segments start at the first part that has type arguments, or are the last part if none does. The method returns `false` if there is no part before the type segments.
++ The method returns `false` if the string contains curly brackets `{}` but no type arguments between them.
 + The method returns `false` if the nesting depth of the parameter type exceeds `MaxNestingDepth`. See the [Nesting Depth Limit](#nesting-depth-limit) section.
-+ A parameter type that refers to a type parameter is valid only if its index is less than `declaringTypeGenericParameterCount` or `methodGenericParameterCount`, whichever applies. A parameter type with type arguments is valid only if each type argument is itself a valid parameter type for the same counts, which can be an array or pointer type; this applies recursively to nested type arguments.
++ A parameter type that refers to a type parameter is valid only if its index is less than `declaringTypeGenericParameterCount` or `methodGenericParameterCount`, whichever applies. A parameter type with type arguments is valid only if each type argument, in any of its type segments, is itself a valid parameter type for the same counts, which can be an array or pointer type; this applies recursively to nested type arguments.
 + If the method returns `true`:
-  * If both `DeclaringTypeParameterIndex` and `MethodTypeParameterIndex` are less than zero, then these values should be ignored, and `NamespaceQualifiedName`, `Identifier` and `Parameters` contain valid values.
+  * If both `DeclaringTypeParameterIndex` and `MethodTypeParameterIndex` are less than zero, then these values should be ignored, and `NamespaceQualifiedName` and `Segments` contain valid values. `Segments` contains the type segments in the order in which they appear.
   * If `DeclaringTypeParameterIndex` is greater than or equal to zero it corresponds to the type parameter index of the declaring type. It is less than `declaringTypeGenericParameterCount`, and `MethodTypeParameterIndex` is less than zero.
   * If `MethodTypeParameterIndex` is greater than or equal to zero it corresponds to the type parameter index of the method. It is less than `methodGenericParameterCount`, and `DeclaringTypeParameterIndex` is less than zero.
   * `DeclaringTypeParameterIndex` and `MethodTypeParameterIndex` are never greater than or equal to zero simultaneously.
@@ -349,13 +507,15 @@ Parameter types without suffix can be generated or parsed using the methods belo
 Methods `ToParameterType` (the tuple version) and `TryParseParameterType` are inverses of each other in the following sense.
 
 If `ToParameterType` returns a string for a tuple, `TryParseParameterType` called with that string and the `DeclaringTypeGenericParameterCount` and `MethodGenericParameterCount` values of the tuple returns `true`, and the `out` tuple matches the original one:
-+ If `TypeParameterIndex` was less than zero, both indexes are less than zero, and `NamespaceQualifiedName`, `Identifier` and `Parameters` contain the original values, with the elements of `Parameters` in the same order.
++ If `TypeParameterIndex` was less than zero, both indexes are less than zero, `NamespaceQualifiedName` contains the original value, and `Segments` contains type segments equal to the original ones, in the same order.
 + Otherwise, the index that corresponds to the count greater than zero is equal to `TypeParameterIndex`, and the other index is less than zero.
 
 Conversely, if `TryParseParameterType` returns `true` for a string and given values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, a tuple can be built from the parsed values so that `ToParameterType` returns the original string, as follows:
-+ If both `DeclaringTypeParameterIndex` and `MethodTypeParameterIndex` are less than zero, the tuple can start with `-1`, the values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, followed by values from `NamespaceQualifiedName`, `Identifier` and `Parameters`.
-+ If `DeclaringTypeParameterIndex` is greater than or equal to zero, the tuple can start with its value, followed by the value of `declaringTypeGenericParameterCount`, followed by `0` and empty values for `NamespaceQualifiedName`, `Identifier` and `Parameters`.
-+ If `MethodTypeParameterIndex` is greater than or equal to zero, the tuple can start with its value, followed by `0`, then the value of `methodGenericParameterCount`, and finally by empty values for `NamespaceQualifiedName`, `Identifier` and `Parameters`.
++ If both `DeclaringTypeParameterIndex` and `MethodTypeParameterIndex` are less than zero, the tuple can start with `-1`, the values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, followed by the values of `NamespaceQualifiedName` and `Segments`.
++ If `DeclaringTypeParameterIndex` is greater than or equal to zero, the tuple can start with its value, followed by the value of `declaringTypeGenericParameterCount`, followed by `0` and empty values for `NamespaceQualifiedName` and `Segments`.
++ If `MethodTypeParameterIndex` is greater than or equal to zero, the tuple can start with its value, followed by `0`, then the value of `methodGenericParameterCount`, and finally by empty values for `NamespaceQualifiedName` and `Segments`.
+
+Example: for ```System.Collections.Generic.Dictionary{`0,System.String}.KeyCollection```, `NamespaceQualifiedName` is `System.Collections.Generic`, and `Segments` contains (`Dictionary`, [`` `0``, `System.String`]) and (`KeyCollection`, []). For `Ns.NonGenericOuter.Nested`, `NamespaceQualifiedName` is `Ns.NonGenericOuter` and `Segments` contains (`Nested`, []).
 
 Array and pointer types can be generated or parsed using the methods below. Each of these methods handles only the last suffix of a parameter type: the element type it takes or returns is a parameter type that can have suffixes of its own.
 
@@ -411,13 +571,15 @@ Given a `FullMethodName` object, the full method signature is a string, made fro
 
 `fullMethodSignature` must not be `null`, otherwise the method throws `ArgumentNullException`.
 
-This method locates the last dot in `fullMethodSignature` before the first left parenthesis (if any, otherwise the last dot). If no such dot is found, the method returns `false`, otherwise it splits the string around that dot:
+This method locates the last dot in `fullMethodSignature` before the first left parenthesis or tilde (`~`), whichever comes first, or the last dot if the string contains neither. If no such dot is found, the method returns `false`, otherwise it splits the string around that dot:
 + The left part is called the full type name.
 + The right part is called the method signature.
 
-The method locates again the last dot in the full type name. If no dot is found, the method returns `false`, otherwise it splits the string around that dot:
+Note: the method identifier part of a method signature never contains a dot, even for an explicit implementation of an interface method, whose name uses number signs (`#`) instead. The dots after the first left parenthesis or tilde belong to parameter types or to a return type.
+
+The full type name is then divided with the namespace split, as specified in the [Full Type Name](#full-type-name) section. The method returns `false` if the split fails, otherwise:
 + The left part is called the namespace name. This string is checked with `TryParseNamespaceQualifiedName`. The method returns `false` if the check fails.
-+ The right part is called the type name. This string is checked with `TryParseTypeName`. The method returns `false` if the check fails, otherwise the value in `GenericParameterCount` is reused below.
++ The right part is called the type name. This string is checked with `TryParseTypeName`. The method returns `false` if the check fails, otherwise the value in `GenericParameterCount`, the total number of type parameters, is reused below.
 
 Then the method signature is checked with `TryParseMethodSignature` with the `declaringTypeGenericParameterCount` parameter set to the value of `GenericParameterCount` that was returned from `TryParseTypeName`. The method returns `false` if the check fails, otherwise it returns `true`.
 
@@ -430,6 +592,8 @@ When the method returns `false` the `fullMethodName` parameter is initialized wi
 
 Example: in ``System.Collections.Generic.List`1.Add(`0)`` the namespace name is `System.Collections.Generic`, the type name is ``List`1`` and the method signature is ``Add(`0)``. The value of `GenericParameterCount` returned by `TryParseTypeName` is 1.
 
+Example: in ``Ns.Outer`1.Inner`1.Run``1(`0,`1,``0)`` the namespace name is `Ns`, the type name is ``Outer`1.Inner`1`` and the method signature is ``Run``1(`0,`1,``0)``. The value of `GenericParameterCount` returned by `TryParseTypeName` is 2, so `` `1`` is a valid index.
+
 Methods `ToFullMethodSignature` and `TryParseFullMethodSignature` are inverses of each other:
 + For a `FullMethodName` object whose `IsValid` is `true`, `TryParseFullMethodSignature` called on the result of `ToFullMethodSignature` returns `true` and an object with the same `Namespace`, `TypeName` and `Signature` values.
 + For a string for which `TryParseFullMethodSignature` returns `true`, `ToFullMethodSignature` called on the resulting object returns the original string.
@@ -440,19 +604,22 @@ Parameter types can be nested: a type argument is itself a parameter type, and c
 
 The nesting depth of a parameter type is defined as follows:
 + A parameter type without suffix that refers to a type parameter, or that has no type arguments, has a nesting depth of zero.
-+ A parameter type without suffix that has type arguments has a nesting depth of one plus the greatest nesting depth of its type arguments.
++ A parameter type without suffix that has type arguments has a nesting depth of one plus the greatest nesting depth of its type arguments, in all its type segments. As a result, several type segments with type arguments add a single level.
 + An array or pointer type has a nesting depth of one plus the nesting depth of its element type. As a result, each suffix adds one level, whatever the rank of an array.
 
-For example, `System.String` and `` `0 `` have a nesting depth of zero, `System.Collections.Generic.List{System.String}` and `System.Int32[0:,0:]` have a nesting depth of one, ``System.Collections.Generic.List{System.Collections.Generic.List{`0}}`` and `System.Int32*[]` have a nesting depth of two, and `System.Collections.Generic.List{System.Int32[]}[]` has a nesting depth of three.
+For example, `System.String` and `` `0 `` have a nesting depth of zero, `System.Collections.Generic.List{System.String}` and `System.Int32[0:,0:]` have a nesting depth of one, ``System.Collections.Generic.List{System.Collections.Generic.List{`0}}`` and `System.Int32*[]` have a nesting depth of two, and `System.Collections.Generic.List{System.Int32[]}[]` has a nesting depth of three. ``Ns.Outer{System.Int32}.Inner{`0}`` has a nesting depth of one.
+
+The same definition applies to a type in the interface encoding (see the [Explicit Implementation Name](#explicit-implementation-name) section), where a type parameter written as its name has a nesting depth of zero, and a question mark is a suffix like an array suffix and adds one level. For example, `System#IEquatable{System#Int32?[]}` has a nesting depth of three. The limit applies to the interface name as a whole, and to the return type of a conversion operator as to a parameter.
 
 `int MaxNestingDepth` is a static property of the `StringFormatHelper` class that returns the greatest nesting depth accepted. Its value is `64`. Clients can read this property but cannot change it.
 
 A parameter type whose nesting depth is greater than `MaxNestingDepth` is not valid (a nesting depth equal to `MaxNestingDepth` is accepted), even though it follows the format described in the data model specification. As a consequence:
 + `TryParseParameterType`, `TryParseArrayParameterType` and `TryParsePointerParameterType` return `false` for such a parameter type.
 + `TryParseParameter` returns `false` for a parameter that contains such a parameter type. The at sign of a parameter passed by reference does not count as a nesting level.
-+ `TryParseMethodSignature` and `TryParseFullMethodSignature` return `false` for a string that contains such a parameter type. The parentheses of a method signature do not count as a nesting level: the limit applies to each parameter separately.
-+ `ToParameterType` and `ToMethodSignature` throw `ArgumentException` if one of the elements of `parameters` is or contains such a parameter type, as for any other invalid element. `ToParameter`, `ToArrayParameterType` and `ToPointerParameterType` throw `ArgumentException` if their parameter type argument is such a parameter type.
-+ `ToParameterType`, `ToArrayParameterType` and `ToPointerParameterType` throw `ArgumentException` if the parameter type they would return is such a parameter type. This happens when one of the elements of `parameters`, or the element type, has a nesting depth equal to `MaxNestingDepth`: it is valid, but the result has one more level.
++ `TryParseMethodSignature` and `TryParseFullMethodSignature` return `false` for a string that contains such a parameter type, in a parameter, in the return type, or in the interface name of an explicit implementation name. The parentheses of a method signature do not count as a nesting level: the limit applies to each parameter, to the return type, and to the interface name separately.
++ `IsValidInterfaceName` and `TryParseExplicitImplementationName` return `false`, and `ToExplicitImplementationName` throws `ArgumentException`, for an interface name whose nesting depth exceeds `MaxNestingDepth`.
++ `ToParameterType` and `ToMethodSignature` throw `ArgumentException` if one of the elements of `parameters`, a type argument of one of the elements of `segments`, or `returnType`, is or contains such a parameter type, as for any other invalid element. `ToParameter`, `ToArrayParameterType` and `ToPointerParameterType` throw `ArgumentException` if their parameter type argument is such a parameter type.
++ `ToParameterType`, `ToArrayParameterType` and `ToPointerParameterType` throw `ArgumentException` if the parameter type they would return is such a parameter type. This happens when one of the type arguments, or the element type, has a nesting depth equal to `MaxNestingDepth`: it is valid, but the result has one more level.
 + `ToFullMethodSignature` throws `ArgumentException` if the `Signature` member of `fullMethodName` contains such a parameter type, since `IsValid` returns `false`.
 + All extension properties and methods that validate a method signature consider it invalid.
 
@@ -464,8 +631,9 @@ Note: `MaxNestingDepth` is a property and not a constant so that a future versio
 
 The data model does not limit the number of dimensions of a multidimensional array. The string format helper applies the same limit as .NET: the maximum rank is `32`. This value is a constant of the implementation, not exposed to clients.
 
-An array type whose rank is greater than the maximum rank is not valid (a rank equal to the maximum rank is accepted), even though it follows the format described in the data model specification. As with the nesting depth limit, this applies wherever such an array type appears, including in a type argument or in the element type of another array or pointer type. As a consequence:
+An array type whose rank is greater than the maximum rank is not valid (a rank equal to the maximum rank is accepted), even though it follows the format described in the data model specification. As with the nesting depth limit, this applies wherever such an array type appears, including in a type argument, in the element type of another array or pointer type, in the return type of a conversion operator, and in the interface encoding, where the rank of an array is the number of commas in its suffix plus one. As a consequence:
 + `TryParseParameterType`, `TryParseArrayParameterType`, `TryParsePointerParameterType` and `TryParseParameter` return `false` for a string that contains such an array type.
++ `IsValidInterfaceName` and `TryParseExplicitImplementationName` return `false` for a string that contains such an array type.
 + `TryParseMethodSignature` and `TryParseFullMethodSignature` return `false` for a string that contains such an array type.
 + `ToArrayParameterType` throws `ArgumentOutOfRangeException` if `rank` is greater than the maximum rank.
 + The methods whose name begins with `To` throw `ArgumentException` if one of their parameter type or parameter arguments contains such an array type, as for any other invalid argument.
@@ -473,23 +641,24 @@ An array type whose rank is greater than the maximum rank is not valid (a rank e
 
 ### Declaring Type Signature
 
-`string ToDeclaringTypeSignature(string namespaceQualifiedName, string identifier, int genericParameterCount)` returns a declaring type signature from a namespace qualified name, an identifier and the number of type parameters it takes.
+`string ToDeclaringTypeSignature(string namespaceQualifiedName, IEnumerable<TypeSegment> segments)` returns a declaring type signature from a namespace qualified name and a collection of type segments, from the outermost containing type to the declaring type itself.
++ `namespaceQualifiedName` and `segments` must not be `null`, otherwise the method throws `ArgumentNullException`.
 + `namespaceQualifiedName` must be valid, otherwise the method throws `ArgumentException`.
-+ `namespaceQualifiedName` and `identifier` must not be `null`, otherwise the method throws `ArgumentNullException`.
-+ The identifier must be a valid identifier (validated using the `IsValidIdentifier` method), otherwise the method throws `ArgumentException`.
-+ `genericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
-+ If `genericParameterCount` is zero, the declaring type signature does not include a number of type parameters.
++ `segments` must be valid for `ToTypeName`, otherwise the method throws `ArgumentException`, as specified in the [Type Name](#type-name) section.
++ The declaring type signature is `namespaceQualifiedName`, followed by a dot, followed by the type name that `ToTypeName` returns for `segments`.
 
-`string ToDeclaringTypeSignature((string NamespaceQualifiedName, string Identifier, int GenericParameterCount) parts)` is a shortcut to the method above that returns the same result after deconstructing `parts`.
-
-`bool TryParseDeclaringTypeSignature(string declaringTypeSignature, out (string NamespaceQualifiedName, string Identifier, int GenericParameterCount) parts)` gets a namespace qualified name, an identifier and a number of type parameters from a declaring type signature.
+`bool TryParseDeclaringTypeSignature(string declaringTypeSignature, out (string NamespaceQualifiedName, IEnumerable<TypeSegment> Segments, int GenericParameterCount) parts)` gets a namespace qualified name, a collection of type segments and the total number of type parameters from a declaring type signature.
 + `declaringTypeSignature` must not be `null`, otherwise the method throws `ArgumentNullException`.
-+ The method returns `false` if the string is not a valid declaring type signature, otherwise it returns `true` and fills `parts` with the parsed values.
-+ `GenericParameterCount` is zero if the declaring type signature does not include a number of type parameters.
++ The method divides the string with the namespace split, as specified in the [Full Type Name](#full-type-name) section, and checks the namespace name with `TryParseNamespaceQualifiedName` and the type name with `TryParseTypeName`.
++ The method returns `false` if the split or one of the checks fails, otherwise it returns `true` and fills `parts` with the namespace name and with the values that `TryParseTypeName` returns for the type name.
+
+Example: for ```Ns.Outer`1.Inner`1```, `NamespaceQualifiedName` is `Ns`, `Segments` contains (`Outer`, 1) and (`Inner`, 1), and `GenericParameterCount` is 2.
 
 Note: `TryParseFullTypeName` accepts the same strings as `TryParseDeclaringTypeSignature` and performs the same validation. Only the returned values differ.
 
-Methods `ToDeclaringTypeSignature` and `TryParseDeclaringTypeSignature` are inverses of each other. Calling both methods in sequence for a valid declaring type signature returns the original value.
+Methods `ToDeclaringTypeSignature` and `TryParseDeclaringTypeSignature` are inverses of each other:
++ For arguments for which `ToDeclaringTypeSignature` returns a string, `TryParseDeclaringTypeSignature` called on that string returns `true`, the original namespace qualified name, and type segments equal to the original ones, in the same order.
++ For a string for which `TryParseDeclaringTypeSignature` returns `true`, `ToDeclaringTypeSignature` called with the resulting `NamespaceQualifiedName` and `Segments` returns the original string.
 
 ## Identifier Helper
 

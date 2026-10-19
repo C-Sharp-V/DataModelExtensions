@@ -1,5 +1,7 @@
 namespace CSharpV.Models.Test;
 
+using System.Collections.Generic;
+
 internal static class Sample
 {
     public const string Namespace = "System";
@@ -22,6 +24,22 @@ internal static class Sample
         return Holder[0];
     }
 
+    public static TypeSegment[] CreateSegments(string[] identifiers, int[] genericParameterCounts)
+    {
+        TypeSegment[] Segments = new TypeSegment[identifiers.Length];
+
+        for (int i = 0; i < identifiers.Length; i++)
+            Segments[i] = new(identifiers[i], genericParameterCounts[i]);
+
+        return Segments;
+    }
+
+    public static ParameterTypeSegment[] CreateSingleSegment(string identifier, IEnumerable<string> typeArguments)
+        => [new(identifier, typeArguments)];
+
+    public static string[] CreateList(params IEnumerable<string> items)
+        => [.. items];
+
     public static FullTypeName CreateFullTypeName(string typeName = "ArgumentException")
         => new(Namespace, typeName);
 
@@ -32,10 +50,10 @@ internal static class Sample
         => new(GenericNamespace, GenericTypeName, signature);
 
     public static Precondition CreatePrecondition(string condition = "value is not null")
-        => new(condition, CreateFullTypeName("ArgumentNullException"), "The value is not null.");
+        => new(condition, CreateFullTypeName("ArgumentNullException"), "The value is not null.", ConditionSource.Manual);
 
     public static Postcondition CreatePostcondition(string condition = "result >= 0")
-        => new(condition, "The result is not negative.");
+        => new(condition, "The result is not negative.", ConditionSource.Manual);
 
     public static MethodContract CreateMethodContract(string signature = MethodSignature)
         => new(signature, InheritDoc: null, [CreatePrecondition()], [CreatePostcondition()], [CreateFullTypeName()], NoThrow: false);

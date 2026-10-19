@@ -19,6 +19,31 @@ internal class PostconditionExtensionTest
         Assert.That(WhiteSpace.IsConditionEmpty, Is.False);
     }
 
+    [TestCase(ConditionSource.Manual, ExpectedResult = true)]
+    [TestCase(ConditionSource.Declared, ExpectedResult = true)]
+    [TestCase(ConditionSource.Inferred, ExpectedResult = true)]
+    [TestCase((ConditionSource)3, ExpectedResult = false)]
+    [TestCase((ConditionSource)(-1), ExpectedResult = false)]
+    [TestCase((ConditionSource)int.MaxValue, ExpectedResult = false)]
+    public bool TestIsSourceValid(ConditionSource source)
+    {
+        Postcondition Instance = Sample.CreatePostcondition() with { Source = source };
+
+        return Instance.IsSourceValid;
+    }
+
+    [TestCase(ConditionSource.Manual, ExpectedResult = true)]
+    [TestCase(ConditionSource.Declared, ExpectedResult = true)]
+    [TestCase(ConditionSource.Inferred, ExpectedResult = true)]
+    [TestCase((ConditionSource)3, ExpectedResult = false)]
+    [TestCase((ConditionSource)(-1), ExpectedResult = false)]
+    public bool TestIsValidSource(ConditionSource source)
+    {
+        Postcondition Instance = Sample.CreatePostcondition() with { Source = source };
+
+        return Instance.IsValid;
+    }
+
     [Test]
     public void TestIsValid()
         => Assert.That(Sample.CreatePostcondition().IsValid, Is.True);

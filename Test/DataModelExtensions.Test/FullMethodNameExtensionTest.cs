@@ -22,6 +22,9 @@ internal class FullMethodNameExtensionTest
     [TestCase("List`0", ExpectedResult = false)]
     [TestCase("System.Int32", ExpectedResult = false)]
     [TestCase("not valid", ExpectedResult = false)]
+    [TestCase("Outer`1.Inner`1", ExpectedResult = true)]
+    [TestCase("Outer`1.Inner", ExpectedResult = true)]
+    [TestCase("Outer.Inner`1", ExpectedResult = false)]
     public bool TestIsTypeNameValid(string typeName)
         => new FullMethodName(Sample.Namespace, typeName, Sample.MethodSignature).IsTypeNameValid;
 
@@ -38,6 +41,11 @@ internal class FullMethodNameExtensionTest
     [TestCase("Convert``1(``1)", ExpectedResult = false)]
     [TestCase("Clone()", ExpectedResult = false)]
     [TestCase("not valid", ExpectedResult = false)]
+    [TestCase("#cctor", ExpectedResult = true)]
+    [TestCase("op_Implicit(Ns.Money)~System.Decimal", ExpectedResult = true)]
+    [TestCase("op_Implicit(Ns.Money)", ExpectedResult = false)]
+    [TestCase("System#IDisposable#Dispose", ExpectedResult = true)]
+    [TestCase("IDisposable#Dispose", ExpectedResult = false)]
     public bool TestIsSignatureValid(string signature)
         => Sample.CreateFullMethodName(signature).IsSignatureValid;
 
@@ -70,6 +78,14 @@ internal class FullMethodNameExtensionTest
     [TestCase("System", "Int32", "not valid", ExpectedResult = false)]
     [TestCase("System", "Int32", "Add(`0)", ExpectedResult = false)]
     [TestCase("System.Collections.Generic", "List`1", "Add(`1)", ExpectedResult = false)]
+    [TestCase("Ns", "Outer`1.Inner`1", "Run(`1)", ExpectedResult = true)]
+    [TestCase("Ns", "Outer`1.Inner`1", "Run(`2)", ExpectedResult = false)]
+    [TestCase("Ns", "Outer`1.Inner`1.Deepest", "#ctor(`0,`1)", ExpectedResult = true)]
+    [TestCase("Ns", "Outer`2.Plain.Inner`3", "Run(`4)", ExpectedResult = true)]
+    [TestCase("Ns", "Outer`2.Plain.Inner`3", "Run(`5)", ExpectedResult = false)]
+    [TestCase("Ns", "Money", "#cctor", ExpectedResult = true)]
+    [TestCase("Ns", "Money", "op_Implicit(Ns.Money)~System.Decimal", ExpectedResult = true)]
+    [TestCase("Ns", "Coll`1", "System#IEquatable{System#Collections#Generic#List{T}[,]}#Equals(System.Collections.Generic.List{`0}[0:,0:])", ExpectedResult = true)]
     public bool TestIsValid(string @namespace, string typeName, string signature)
         => new FullMethodName(@namespace, typeName, signature).IsValid;
 

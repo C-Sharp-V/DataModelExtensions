@@ -128,8 +128,7 @@ internal class NestingDepthTest
     [Test]
     public void TestToParameterTypeWithSuffixedTypeArgumentOverLimit()
         => Assert.That(() => StringFormatHelper.ToParameterType(Sample.GenericNamespace,
-                                                                ListIdentifier,
-                                                                [ArrayDepth2],
+                                                                [new ParameterTypeSegment(ListIdentifier, [ArrayDepth2])],
                                                                 declaringTypeGenericParameterCount: 0,
                                                                 methodGenericParameterCount: 0),
                        Throws.TypeOf<ArgumentException>());
@@ -146,15 +145,14 @@ internal class NestingDepthTest
         bool IsValid = StringFormatHelper.TryParseParameterType(Depth3,
                                                                 declaringTypeGenericParameterCount: 0,
                                                                 methodGenericParameterCount: 0,
-                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, string Identifier, IEnumerable<string> Parameters) Parts);
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.False);
         Assert.That(Parts.DeclaringTypeParameterIndex, Is.Zero);
         Assert.That(Parts.MethodTypeParameterIndex, Is.Zero);
         Assert.That(Parts.NamespaceQualifiedName, Is.Empty);
-        Assert.That(Parts.Identifier, Is.Empty);
-        Assert.That(Parts.Parameters, Is.Empty);
+        Assert.That(Parts.Segments, Is.Empty);
     }
 
     [TestCase(1, ExpectedResult = false)]
@@ -171,8 +169,7 @@ internal class NestingDepthTest
     public void TestToParameterTypeAtLimit()
     {
         string Result = StringFormatHelper.ToParameterType(Sample.GenericNamespace,
-                                                           ListIdentifier,
-                                                           [Depth1],
+                                                           [new ParameterTypeSegment(ListIdentifier, [Depth1])],
                                                            declaringTypeGenericParameterCount: 0,
                                                            methodGenericParameterCount: 0);
 
@@ -183,8 +180,7 @@ internal class NestingDepthTest
     [TestCase(Depth3)]
     public void TestToParameterTypeOverLimit(string typeArgument)
         => Assert.That(() => StringFormatHelper.ToParameterType(Sample.GenericNamespace,
-                                                                ListIdentifier,
-                                                                [Depth0, typeArgument],
+                                                                [new ParameterTypeSegment(ListIdentifier, [Depth0, typeArgument])],
                                                                 declaringTypeGenericParameterCount: 0,
                                                                 methodGenericParameterCount: 0),
                        Throws.TypeOf<ArgumentException>());
@@ -192,7 +188,7 @@ internal class NestingDepthTest
     [Test]
     public void TestToParameterTypeFromTupleAtLimit()
     {
-        string Result = StringFormatHelper.ToParameterType((-1, 0, 0, Sample.GenericNamespace, ListIdentifier, [Depth1]));
+        string Result = StringFormatHelper.ToParameterType((-1, 0, 0, Sample.GenericNamespace, [new ParameterTypeSegment(ListIdentifier, [Depth1])]));
 
         Assert.That(Result, Is.EqualTo(Depth2));
     }
@@ -200,13 +196,13 @@ internal class NestingDepthTest
     [TestCase(Depth2)]
     [TestCase(Depth3)]
     public void TestToParameterTypeFromTupleOverLimit(string typeArgument)
-        => Assert.That(() => StringFormatHelper.ToParameterType((-1, 0, 0, Sample.GenericNamespace, ListIdentifier, [typeArgument])),
+        => Assert.That(() => StringFormatHelper.ToParameterType((-1, 0, 0, Sample.GenericNamespace, [new ParameterTypeSegment(ListIdentifier, [typeArgument])])),
                        Throws.TypeOf<ArgumentException>());
 
     [Test]
     public void TestBuildThenParseAtLimit()
     {
-        string ParameterType = StringFormatHelper.ToParameterType((-1, 0, 0, Sample.GenericNamespace, ListIdentifier, [Depth1]));
+        string ParameterType = StringFormatHelper.ToParameterType((-1, 0, 0, Sample.GenericNamespace, [new ParameterTypeSegment(ListIdentifier, [Depth1])]));
 
         bool IsValid = StringFormatHelper.TryParseParameterType(ParameterType, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0, out _);
 
@@ -225,19 +221,19 @@ internal class NestingDepthTest
     [Test]
     public void TestToMethodSignatureAtLimit()
     {
-        string Result = StringFormatHelper.ToMethodSignature(MethodIdentifier, methodGenericParameterCount: 0, [Depth2], declaringTypeGenericParameterCount: 0);
+        string Result = StringFormatHelper.ToMethodSignature(MethodIdentifier, methodGenericParameterCount: 0, [Depth2], returnType: string.Empty, declaringTypeGenericParameterCount: 0);
 
         Assert.That(Result, Is.EqualTo(SignatureAtLimit));
     }
 
     [Test]
     public void TestToMethodSignatureOverLimit()
-        => Assert.That(() => StringFormatHelper.ToMethodSignature(MethodIdentifier, methodGenericParameterCount: 0, [Depth0, Depth3], declaringTypeGenericParameterCount: 0),
+        => Assert.That(() => StringFormatHelper.ToMethodSignature(MethodIdentifier, methodGenericParameterCount: 0, [Depth0, Depth3], returnType: string.Empty, declaringTypeGenericParameterCount: 0),
                        Throws.TypeOf<ArgumentException>());
 
     [Test]
     public void TestToMethodSignatureFromTupleOverLimit()
-        => Assert.That(() => StringFormatHelper.ToMethodSignature((MethodIdentifier, 0, [Depth3]), declaringTypeGenericParameterCount: 0),
+        => Assert.That(() => StringFormatHelper.ToMethodSignature((MethodIdentifier, 0, [Depth3], string.Empty), declaringTypeGenericParameterCount: 0),
                        Throws.TypeOf<ArgumentException>());
 
     [Test]
@@ -321,4 +317,72 @@ internal class NestingDepthTest
 
         Assert.That(() => StringFormatHelper.ToFullMethodSignature(Instance), Throws.ArgumentException);
     }
+
+    [TestCase($"Ns.Outer{{{Depth1}}}.Inner{{{Depth1}}}", ExpectedResult = true)]
+    [TestCase($"Ns.Outer{{{Depth0}}}.Inner{{{Depth1}}}.Deepest", ExpectedResult = true)]
+    [TestCase($"Ns.Outer{{{Depth0}}}.Inner{{{Depth2}}}", ExpectedResult = false)]
+    [TestCase($"Ns.Outer{{{Depth2}}}.Inner", ExpectedResult = false)]
+    [TestCase($"Ns.Outer{{{Depth2}}}.Inner{{{Depth0}}}", ExpectedResult = false)]
+    public bool TestTryParseNestedParameterType(string parameterType)
+        => StringFormatHelper.TryParseParameterType(parameterType, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0, out _);
+
+    [Test]
+    public void TestToNestedParameterTypeAtLimit()
+    {
+        string Result = StringFormatHelper.ToParameterType("Ns",
+                                                           [new ParameterTypeSegment("Outer", [Depth1]), new ParameterTypeSegment("Inner", [Depth1])],
+                                                           declaringTypeGenericParameterCount: 0,
+                                                           methodGenericParameterCount: 0);
+
+        Assert.That(Result, Is.EqualTo($"Ns.Outer{{{Depth1}}}.Inner{{{Depth1}}}"));
+    }
+
+    [Test]
+    public void TestToNestedParameterTypeOverLimit()
+        => Assert.That(() => StringFormatHelper.ToParameterType("Ns",
+                                                                [new ParameterTypeSegment("Outer", [Depth0]), new ParameterTypeSegment("Inner", [Depth2])],
+                                                                declaringTypeGenericParameterCount: 0,
+                                                                methodGenericParameterCount: 0),
+                       Throws.TypeOf<ArgumentException>());
+
+    [TestCase("System#IDisposable", ExpectedResult = true)]
+    [TestCase("System#IEquatable{T}", ExpectedResult = true)]
+    [TestCase("System#IEquatable{System#Int32?}", ExpectedResult = true)]
+    [TestCase("System#IEquatable{System#IEquatable{T}}", ExpectedResult = true)]
+    [TestCase("Ns#Host{System#Int32?}#IInner{T[]}", ExpectedResult = true)]
+    [TestCase("System#IEquatable{System#Int32?[]}", ExpectedResult = false)]
+    [TestCase("System#IEquatable{T??}", ExpectedResult = false)]
+    [TestCase("System#IEquatable{System#IEquatable{T}?}", ExpectedResult = false)]
+    [TestCase("System#IEquatable{System#IEquatable{System#IEquatable{T}}}", ExpectedResult = false)]
+    [TestCase("System#IEquatable{System#IEquatable{T[]}}", ExpectedResult = false)]
+    [TestCase("Ns#Host{System#Int32}#IInner{T[][]}", ExpectedResult = false)]
+    public bool TestIsValidInterfaceName(string interfaceName)
+        => StringFormatHelper.IsValidInterfaceName(interfaceName);
+
+    [Test]
+    public void TestExplicitImplementationOverLimit()
+    {
+        const string InterfaceName = "System#IEquatable{System#Int32?[]}";
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(StringFormatHelper.TryParseExplicitImplementationName($"{InterfaceName}#Equals", out _), Is.False);
+        Assert.That(StringFormatHelper.TryParseMethodSignature($"{InterfaceName}#Equals(System.Int32)", declaringTypeGenericParameterCount: 0, out _), Is.False);
+        Assert.That(() => StringFormatHelper.ToExplicitImplementationName(InterfaceName, "Equals"), Throws.TypeOf<ArgumentException>());
+    }
+
+    [Test]
+    public void TestExplicitImplementationLimitIsSeparateFromParameters()
+        => Assert.That(StringFormatHelper.TryParseMethodSignature($"System#IEquatable{{System#Int32?}}#Equals({Depth2})", declaringTypeGenericParameterCount: 0, out _), Is.True);
+
+    [TestCase($"op_Implicit({Depth0})~{Depth2}", ExpectedResult = true)]
+    [TestCase($"op_Implicit({Depth2})~{Depth2}", ExpectedResult = true)]
+    [TestCase($"op_Implicit({Depth0})~{Depth3}", ExpectedResult = false)]
+    [TestCase($"op_Implicit({Depth0})~{ArrayDepth3}", ExpectedResult = false)]
+    public bool TestTryParseReturnType(string methodSignature)
+        => StringFormatHelper.TryParseMethodSignature(methodSignature, declaringTypeGenericParameterCount: 0, out _);
+
+    [Test]
+    public void TestToMethodSignatureReturnTypeOverLimit()
+        => Assert.That(() => StringFormatHelper.ToMethodSignature("op_Implicit", methodGenericParameterCount: 0, [Depth0], Depth3, declaringTypeGenericParameterCount: 0),
+                       Throws.TypeOf<ArgumentException>());
 }

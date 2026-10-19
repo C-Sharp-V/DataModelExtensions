@@ -12,6 +12,8 @@ internal class FullTypeNameTest
     [TestCase("System.Collections.Generic", "Dictionary`2", ExpectedResult = "System.Collections.Generic.Dictionary`2")]
     [TestCase("class", "event", ExpectedResult = "class.event")]
     [TestCase("A", "B", ExpectedResult = "A.B")]
+    [TestCase("Ns", "Outer`1.Inner`1", ExpectedResult = "Ns.Outer`1.Inner`1")]
+    [TestCase("Ns.NonGenericOuter", "Outer`1.Plain", ExpectedResult = "Ns.NonGenericOuter.Outer`1.Plain")]
     public string TestTo(string @namespace, string typeName)
         => StringFormatHelper.ToFullTypeName(new FullTypeName(@namespace, typeName));
 
@@ -25,6 +27,8 @@ internal class FullTypeNameTest
     [TestCase("System", "List`01")]
     [TestCase("System", "List`")]
     [TestCase("not valid", "not valid")]
+    [TestCase("Ns", "Outer.Inner`1")]
+    [TestCase("Ns", "Outer`1.Inner`0")]
     public void TestToInvalid(string @namespace, string typeName)
     {
         FullTypeName Instance = new(@namespace, typeName);
@@ -60,6 +64,12 @@ internal class FullTypeNameTest
     [TestCase("class.event", "class", "event")]
     [TestCase("A.B", "A", "B")]
     [TestCase("A.B.C", "A.B", "C")]
+    [TestCase("System.List`1.Int32", "System", "List`1.Int32")]
+    [TestCase("Ns.Outer`1.Inner`1", "Ns", "Outer`1.Inner`1")]
+    [TestCase("Ns.Outer`1.Inner`1.Deepest", "Ns", "Outer`1.Inner`1.Deepest")]
+    [TestCase("Ns.NonGenericOuter.Nested", "Ns.NonGenericOuter", "Nested")]
+    [TestCase("Ns.NonGenericOuter.Outer`1.Plain", "Ns.NonGenericOuter", "Outer`1.Plain")]
+    [TestCase("Ns.Plain.Inner`1", "Ns.Plain", "Inner`1")]
     public void TestTryParse(string fullTypeNameText, string @namespace, string typeName)
     {
         bool IsValid = StringFormatHelper.TryParseFullTypeName(fullTypeNameText, out FullTypeName Result);
@@ -99,8 +109,12 @@ internal class FullTypeNameTest
     [TestCase("System.List`01")]
     [TestCase("System.List`")]
     [TestCase("System.List`1`1")]
-    [TestCase("System.List`1.Int32")]
     [TestCase("System.List{System.Int32}")]
+    [TestCase("Outer`1.Inner")]
+    [TestCase("Ns.Outer`1.")]
+    [TestCase("Ns.Outer`1..Inner")]
+    [TestCase("Ns.Outer`1.Inner`0")]
+    [TestCase("Ns.Outer`2147483647.Inner`1")]
     [TestCase("System.Object.#ctor")]
     [TestCase("System.Int32.Parse(System.String)")]
     public void TestTryParseInvalid(string fullTypeNameText)
@@ -141,6 +155,8 @@ internal class FullTypeNameTest
     [TestCase("System.Int32`0")]
     [TestCase("System.List`1.Int32")]
     [TestCase("not valid.Int32")]
+    [TestCase("Ns.Outer`1.Inner`1")]
+    [TestCase("Outer`1.Inner")]
     public void TestTryParseMatchesDeclaringTypeSignature(string fullTypeNameText)
     {
         bool IsValid = StringFormatHelper.TryParseFullTypeName(fullTypeNameText, out _);
@@ -153,6 +169,8 @@ internal class FullTypeNameTest
     [TestCase("System.Text.StringBuilder")]
     [TestCase("System.Collections.Generic.List`1")]
     [TestCase("System.Collections.Generic.Dictionary`2")]
+    [TestCase("Ns.Outer`1.Inner`1.Deepest")]
+    [TestCase("Ns.NonGenericOuter.Outer`1.Plain")]
     public void TestParseThenBuild(string fullTypeNameText)
     {
         bool IsValid = StringFormatHelper.TryParseFullTypeName(fullTypeNameText, out FullTypeName Parsed);
@@ -167,6 +185,8 @@ internal class FullTypeNameTest
     [TestCase("System.Text", "StringBuilder")]
     [TestCase("System.Collections.Generic", "List`1")]
     [TestCase("System.Collections.Generic", "Dictionary`2")]
+    [TestCase("Ns", "Outer`1.Inner`1")]
+    [TestCase("Ns.NonGenericOuter", "Outer`1.Plain")]
     public void TestBuildThenParse(string @namespace, string typeName)
     {
         FullTypeName Instance = new(@namespace, typeName);

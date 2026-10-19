@@ -87,11 +87,11 @@ internal class ArrayRankLimitTest
     public void TestToContainingArrayOverLimit()
     {
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => StringFormatHelper.ToParameterType(Sample.GenericNamespace, "List", [ArrayOverLimit], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Throws.TypeOf<ArgumentException>());
+        Assert.That(() => StringFormatHelper.ToParameterType(Sample.GenericNamespace, [new ParameterTypeSegment("List", [ArrayOverLimit])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Throws.TypeOf<ArgumentException>());
         Assert.That(() => StringFormatHelper.ToArrayParameterType(ArrayOverLimit, rank: 1, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Throws.TypeOf<ArgumentException>());
         Assert.That(() => StringFormatHelper.ToPointerParameterType(ArrayOverLimit, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Throws.TypeOf<ArgumentException>());
         Assert.That(() => StringFormatHelper.ToParameter(ArrayOverLimit, isByReference: true, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Throws.TypeOf<ArgumentException>());
-        Assert.That(() => StringFormatHelper.ToMethodSignature("Fill", methodGenericParameterCount: 0, [ArrayOverLimit], declaringTypeGenericParameterCount: 0), Throws.TypeOf<ArgumentException>());
+        Assert.That(() => StringFormatHelper.ToMethodSignature("Fill", methodGenericParameterCount: 0, [ArrayOverLimit], returnType: string.Empty, declaringTypeGenericParameterCount: 0), Throws.TypeOf<ArgumentException>());
     }
 
     [Test]
@@ -120,6 +120,61 @@ internal class ArrayRankLimitTest
         Assert.That(Name.IsValid, Is.True);
     }
 
+    [Test]
+    public void TestInterfaceNameAtLimit()
+    {
+        string InterfaceName = $"System#IEquatable{{{CreateInterfaceArrayType(MaxRank)}}}";
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(StringFormatHelper.IsValidInterfaceName(InterfaceName), Is.True);
+        Assert.That(StringFormatHelper.TryParseExplicitImplementationName($"{InterfaceName}#Equals", out _), Is.True);
+        Assert.That(StringFormatHelper.TryParseMethodSignature($"{InterfaceName}#Equals({ArrayAtLimit})", declaringTypeGenericParameterCount: 0, out _), Is.True);
+    }
+
+    [Test]
+    public void TestInterfaceNameOverLimit()
+    {
+        string InterfaceName = $"System#IEquatable{{{CreateInterfaceArrayType(MaxRank + 1)}}}";
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(StringFormatHelper.IsValidInterfaceName(InterfaceName), Is.False);
+        Assert.That(StringFormatHelper.TryParseExplicitImplementationName($"{InterfaceName}#Equals", out _), Is.False);
+        Assert.That(StringFormatHelper.TryParseMethodSignature($"{InterfaceName}#Equals({ArrayAtLimit})", declaringTypeGenericParameterCount: 0, out _), Is.False);
+        Assert.That(() => StringFormatHelper.ToExplicitImplementationName(InterfaceName, "Equals"), Throws.TypeOf<ArgumentException>());
+    }
+
+    [Test]
+    public void TestReturnTypeAtLimit()
+    {
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(StringFormatHelper.TryParseMethodSignature($"op_Implicit(System.Int32)~{ArrayAtLimit}", declaringTypeGenericParameterCount: 0, out _), Is.True);
+        Assert.That(StringFormatHelper.ToMethodSignature("op_Implicit", methodGenericParameterCount: 0, [IntType], ArrayAtLimit, declaringTypeGenericParameterCount: 0),
+                    Is.EqualTo($"op_Implicit(System.Int32)~{ArrayAtLimit}"));
+    }
+
+    [Test]
+    public void TestReturnTypeOverLimit()
+    {
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(StringFormatHelper.TryParseMethodSignature($"op_Implicit(System.Int32)~{ArrayOverLimit}", declaringTypeGenericParameterCount: 0, out _), Is.False);
+        Assert.That(() => StringFormatHelper.ToMethodSignature("op_Implicit", methodGenericParameterCount: 0, [IntType], ArrayOverLimit, declaringTypeGenericParameterCount: 0),
+                    Throws.TypeOf<ArgumentException>());
+    }
+
+    [Test]
+    public void TestNestedTypeArgumentOverLimit()
+    {
+        string ParameterType = $"Ns.Outer{{{IntType}}}.Inner{{{ArrayOverLimit}}}";
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(StringFormatHelper.TryParseParameterType(ParameterType, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0, out _), Is.False);
+        Assert.That(() => StringFormatHelper.ToParameterType("Ns", [new ParameterTypeSegment("Outer", [IntType]), new ParameterTypeSegment("Inner", [ArrayOverLimit])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
+                    Throws.TypeOf<ArgumentException>());
+    }
+
     private static string CreateArrayType(int rank)
         => $"{IntType}[{string.Join(',', Enumerable.Repeat("0:", rank))}]";
+
+    private static string CreateInterfaceArrayType(int rank)
+        => $"System#Int32[{new string(',', rank - 1)}]";
 }
