@@ -10,9 +10,11 @@ The data model described in [this specification][data-model-spec] defines a set 
 
 ## Architecture
 
-The data model extensions are provided as a .NET assembly targeting .NET 10. The assembly contains extension blocks, a C# 14 feature, that hold validation properties and methods, and static classes of helper methods.
+The data model extensions are provided as a .NET assembly targeting .NET 10 and .NET Standard 2.0. The .NET Standard 2.0 target allows the assembly to be loaded by components that cannot reference a .NET 10 assembly, such as a Roslyn analyzer or source generator. Both targets expose the same public classes and members, and behave as specified in this document, except for the Unicode caveat of the [Identifier Helper](#identifier-helper) section.
 
-This assembly references the data model assembly as an ordinary package.
+The assembly contains extension blocks, a C# 14 feature, that hold validation properties and methods, and static classes of helper methods.
+
+This assembly references the data model assembly as an ordinary package. Each target of this assembly uses the data model assembly of the same target.
 
 Each class from the data model has a corresponding extension block.
 
@@ -668,7 +670,7 @@ The definition of a valid identifier can be found in the *Identifiers* section o
 
 `bool IsValidIdentifier(string identifier)` returns `true` if the string is a valid identifier, otherwise it returns `false`. The method throws `ArgumentNullException` if `identifier` is `null`, and does not throw any other exception.
 
-Caveat: the method uses the Unicode tables of the runtime it runs on, which are those of the data model specification when it runs on .NET 10.
+Caveat: the method uses the Unicode tables of the runtime it runs on, which are those of the data model specification when it runs on .NET 10. The .NET Standard 2.0 target can run on an older runtime, such as .NET Framework when a Roslyn analyzer is hosted by Visual Studio, whose Unicode tables are older: a character added or recategorized in a later version of Unicode can then be accepted or rejected differently than on .NET 10.
 
 All methods of the string format helper, including those whose name begins with `TryParse`, use `IsValidIdentifier` wherever a valid identifier is required.
 
