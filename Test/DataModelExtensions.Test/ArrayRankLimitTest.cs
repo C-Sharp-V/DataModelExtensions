@@ -87,11 +87,11 @@ internal class ArrayRankLimitTest
     public void TestToContainingArrayOverLimit()
     {
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => StringFormatHelper.ToParameterType(Sample.GenericNamespace, [new ParameterTypeSegment("List", [ArrayOverLimit])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Throws.TypeOf<ArgumentException>());
-        Assert.That(() => StringFormatHelper.ToArrayParameterType(ArrayOverLimit, rank: 1, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Throws.TypeOf<ArgumentException>());
-        Assert.That(() => StringFormatHelper.ToPointerParameterType(ArrayOverLimit, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Throws.TypeOf<ArgumentException>());
-        Assert.That(() => StringFormatHelper.ToParameter(ArrayOverLimit, isByReference: true, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Throws.TypeOf<ArgumentException>());
-        Assert.That(() => StringFormatHelper.ToMethodSignature("Fill", methodGenericParameterCount: 0, [ArrayOverLimit], returnType: string.Empty, declaringTypeGenericParameterCount: 0), Throws.TypeOf<ArgumentException>());
+        Assert.That(() => StringFormatHelper.ToParameterType(Sample.GenericNamespace, [new ParameterTypeSegment("List", [ArrayOverLimit])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Throws.ArgumentException.With.Message.EqualTo($"'{ArrayOverLimit}' contains a parameter type that is invalid or nested too deeply. (Parameter 'segments')"));
+        Assert.That(() => StringFormatHelper.ToArrayParameterType(ArrayOverLimit, rank: 1, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Throws.ArgumentException.With.Message.EqualTo($"'{ArrayOverLimit}' is not a valid parameter type, or is nested too deeply. (Parameter 'elementType')"));
+        Assert.That(() => StringFormatHelper.ToPointerParameterType(ArrayOverLimit, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Throws.ArgumentException.With.Message.EqualTo($"'{ArrayOverLimit}' is not a valid parameter type, or is nested too deeply. (Parameter 'elementType')"));
+        Assert.That(() => StringFormatHelper.ToParameter(ArrayOverLimit, isByReference: true, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Throws.ArgumentException.With.Message.EqualTo($"'{ArrayOverLimit}' is not a valid parameter type. (Parameter 'parameterType')"));
+        Assert.That(() => StringFormatHelper.ToMethodSignature("Fill", methodGenericParameterCount: 0, [ArrayOverLimit], returnType: string.Empty, declaringTypeGenericParameterCount: 0), Throws.ArgumentException.With.Message.EqualTo($"'{ArrayOverLimit}' contains an invalid parameter. (Parameter 'parameters')"));
     }
 
     [Test]
@@ -140,7 +140,7 @@ internal class ArrayRankLimitTest
         Assert.That(StringFormatHelper.IsValidInterfaceName(InterfaceName), Is.False);
         Assert.That(StringFormatHelper.TryParseExplicitImplementationName($"{InterfaceName}#Equals", out _), Is.False);
         Assert.That(StringFormatHelper.TryParseMethodSignature($"{InterfaceName}#Equals({ArrayAtLimit})", declaringTypeGenericParameterCount: 0, out _), Is.False);
-        Assert.That(() => StringFormatHelper.ToExplicitImplementationName(InterfaceName, "Equals"), Throws.TypeOf<ArgumentException>());
+        Assert.That(() => StringFormatHelper.ToExplicitImplementationName(InterfaceName, "Equals"), Throws.ArgumentException.With.Message.EqualTo($"'{InterfaceName}' is not a valid interface name, or is nested too deeply. (Parameter 'interfaceName')"));
     }
 
     [Test]
@@ -158,7 +158,7 @@ internal class ArrayRankLimitTest
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(StringFormatHelper.TryParseMethodSignature($"op_Implicit(System.Int32)~{ArrayOverLimit}", declaringTypeGenericParameterCount: 0, out _), Is.False);
         Assert.That(() => StringFormatHelper.ToMethodSignature("op_Implicit", methodGenericParameterCount: 0, [IntType], ArrayOverLimit, declaringTypeGenericParameterCount: 0),
-                    Throws.TypeOf<ArgumentException>());
+                    Throws.ArgumentException.With.Message.EqualTo($"'{ArrayOverLimit}' is not a valid parameter type, or is nested too deeply. (Parameter 'returnType')"));
     }
 
     [Test]
@@ -169,7 +169,7 @@ internal class ArrayRankLimitTest
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(StringFormatHelper.TryParseParameterType(ParameterType, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0, out _), Is.False);
         Assert.That(() => StringFormatHelper.ToParameterType("Ns", [new ParameterTypeSegment("Outer", [IntType]), new ParameterTypeSegment("Inner", [ArrayOverLimit])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
-                    Throws.TypeOf<ArgumentException>());
+                    Throws.ArgumentException.With.Message.EqualTo($"'{ArrayOverLimit}' contains a parameter type that is invalid or nested too deeply. (Parameter 'segments')"));
     }
 
     private static string CreateArrayType(int rank)

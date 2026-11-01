@@ -44,8 +44,8 @@ internal class FullTypeNameTest
         FullTypeName EmptyTypeName = new(Sample.Namespace, string.Empty);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => StringFormatHelper.ToFullTypeName(EmptyNamespace), Throws.ArgumentException);
-        Assert.That(() => StringFormatHelper.ToFullTypeName(EmptyTypeName), Throws.ArgumentException);
+        Assert.That(() => StringFormatHelper.ToFullTypeName(EmptyNamespace), Throws.ArgumentException.With.Message.EqualTo("The full type name is not valid. (Parameter 'fullTypeName')"));
+        Assert.That(() => StringFormatHelper.ToFullTypeName(EmptyTypeName), Throws.ArgumentException.With.Message.EqualTo("The full type name is not valid. (Parameter 'fullTypeName')"));
     }
 
     [Test]

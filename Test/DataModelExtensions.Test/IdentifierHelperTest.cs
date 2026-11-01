@@ -1,6 +1,7 @@
 namespace CSharpV.Models.Test;
 
 using System;
+using System.Collections.Immutable;
 using System.Globalization;
 using NUnit.Framework;
 
@@ -113,5 +114,47 @@ internal class IdentifierHelperTest
         string Identifier = char.ConvertFromUtf32(MathematicalBoldCapitalA);
 
         Assert.That(IdentifierHelper.IsValidIdentifier(Identifier), Is.False);
+    }
+
+    [TestCase("System", "Text")]
+    [TestCase("Collections", "Generic")]
+    [TestCase("class", "event")]
+    public void TestAreValidIdentifiers(string first, string second)
+    {
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IdentifierHelper.AreValidIdentifiers([first]), Is.True);
+        Assert.That(IdentifierHelper.AreValidIdentifiers([first, second]), Is.True);
+    }
+
+    [TestCase("System", "1x")]
+    [TestCase("System", "a.b")]
+    [TestCase("System", "a b")]
+    [TestCase("System", "@class")]
+    [TestCase("System", "List`1")]
+    [TestCase("1x", "System")]
+    public void TestAreValidIdentifiersInvalid(string first, string second)
+        => Assert.That(IdentifierHelper.AreValidIdentifiers([first, second]), Is.False);
+
+    [Test]
+    public void TestAreValidIdentifiersEmptyIdentifier()
+        => Assert.That(IdentifierHelper.AreValidIdentifiers(["System", string.Empty]), Is.False);
+
+    [Test]
+    public void TestAreValidIdentifiersNullIdentifier()
+    {
+        string NullIdentifier = Sample.CreateNull<string>();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IdentifierHelper.AreValidIdentifiers(["System", NullIdentifier]), Is.False);
+        Assert.That(IdentifierHelper.AreValidIdentifiers([NullIdentifier]), Is.False);
+    }
+
+    [Test]
+    public void TestAreValidIdentifiersEmpty()
+    {
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IdentifierHelper.AreValidIdentifiers([]), Is.True);
+        Assert.That(IdentifierHelper.AreValidIdentifiers(default), Is.True);
+        Assert.That(IdentifierHelper.AreValidIdentifiers(default(ImmutableArray<string>).AsSpan()), Is.True);
     }
 }

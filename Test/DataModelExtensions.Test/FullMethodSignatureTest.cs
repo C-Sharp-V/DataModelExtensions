@@ -44,9 +44,9 @@ internal class FullMethodSignatureTest
         FullMethodName EmptySignature = new(Sample.Namespace, Sample.TypeName, string.Empty);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => StringFormatHelper.ToFullMethodSignature(EmptyNamespace), Throws.ArgumentException);
-        Assert.That(() => StringFormatHelper.ToFullMethodSignature(EmptyTypeName), Throws.ArgumentException);
-        Assert.That(() => StringFormatHelper.ToFullMethodSignature(EmptySignature), Throws.ArgumentException);
+        Assert.That(() => StringFormatHelper.ToFullMethodSignature(EmptyNamespace), Throws.ArgumentException.With.Message.EqualTo("The full name of the method is not valid. (Parameter 'fullMethodName')"));
+        Assert.That(() => StringFormatHelper.ToFullMethodSignature(EmptyTypeName), Throws.ArgumentException.With.Message.EqualTo("The full name of the method is not valid. (Parameter 'fullMethodName')"));
+        Assert.That(() => StringFormatHelper.ToFullMethodSignature(EmptySignature), Throws.ArgumentException.With.Message.EqualTo("The full name of the method is not valid. (Parameter 'fullMethodName')"));
     }
 
     [Test]

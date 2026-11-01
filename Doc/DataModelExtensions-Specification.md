@@ -44,7 +44,7 @@ To implement these extensions, refer to the data model specification document, w
 
 ### Versioning
 
-This is the specification of version 2.0 of the data model extensions. It references version 2.0 of the [data model][data-model-spec].
+This is the specification of version 3.0 of the data model extensions. It references version 2.0 of the [data model][data-model-spec].
 
 Version 1.2 extends `MethodContract.IsInheritDocValid`, which now also accepts `FullMethodName.Empty` as the value of `InheritDoc` (see the [`MethodContract` Extension](#methodcontract-extension) section). Objects that were valid in version 1.1 are still valid.
 
@@ -64,6 +64,16 @@ It changes the following methods, which breaks compatibility:
 + The number of type parameters of a declaring type, passed as `declaringTypeGenericParameterCount` or used by the extensions, is the total number of type parameters of the declaring type and of the types that contain it.
 
 Strings that were valid in version 1.3 are still valid, and represent the same namespace, type or method. A `Precondition` or `Postcondition` object that was valid in version 1.3 is still valid, since its `Source` member is `Manual`.
+
+Version 3.0 takes collections as `ReadOnlySpan<T>` or `ImmutableArray<T>` instead of `IEnumerable<T>`, so that no method of the string format helper runs code supplied by the caller to enumerate a collection (see [Collections and Predicates](#collections-and-predicates)). It adds the predicates `IdentifierHelper.AreValidIdentifiers`, `AreValidTypeSegments`, `IsValidNamespaceQualifiedName`, `AreValidParameterTypeSegments`, `IsValidParameterTypeParts` and `IsValidMethodSignature`, which return `false` for the arguments for which the corresponding methods throw `ArgumentException`.
+
+It changes the following members, which breaks compatibility:
++ `ToNamespaceQualifiedName`, `ToTypeName` and `ToDeclaringTypeSignature` take a `params ReadOnlySpan<T>`, and `ToMethodSignature` and `ToParameterType` take a `ReadOnlySpan<T>`, instead of an `IEnumerable<T>`. They no longer throw `ArgumentNullException` for these parameters, since a span cannot be `null`.
++ The tuple overloads of `ToMethodSignature` and `ToParameterType` take an `ImmutableArray<T>` in the tuple.
++ `TryParseNamespaceQualifiedName`, `TryParseTypeName`, `TryParseDeclaringTypeSignature`, `TryParseMethodSignature` and `TryParseParameterType` return an `ImmutableArray<T>`.
++ `ParameterTypeSegment.TypeArguments` is an `ImmutableArray<String>`.
+
+Strings that were valid in version 2.0 are still valid, and methods return the same results for them.
 
 The version number of this specification isn't tied to the version number of the data model. If the data model changes, but the result is not observable as a change in extensions, the version number of the data model extensions stays the same. Updating the referenced version alone does not change the version of this specification.
 
@@ -205,15 +215,35 @@ In every method of the string format helper, `declaringTypeGenericParameterCount
 
 The total number of type parameters of a type name is limited to `int.MaxValue`, so that it can be passed as `declaringTypeGenericParameterCount`. A type name whose total exceeds this value is not valid, even though each of its counts fits in a C# `int` as required by the data model.
 
+### Collections and Predicates
+
+A collection passed as a parameter is a `ReadOnlySpan<T>`, which runs no code of the caller when it is enumerated, and accepts an array or an `ImmutableArray<T>` (with `AsSpan()`) without copying. A span cannot be `null`, and a `default` span is empty.
+
+Where a span is not allowed, in a tuple, in an `out` parameter or in a record, a collection is an `ImmutableArray<T>`. A `default` `ImmutableArray<T>` in a tuple argument is handled as an empty collection. A collection returned by a method whose name begins with `TryParse` is never a `default` `ImmutableArray<T>`, and can be passed back to the corresponding method whose name begins with `To` without copying.
+
+Each method whose `ArgumentException` depends on the values of its arguments has a public predicate, which returns `false` for those values instead of throwing, so that the exception can be written as a precondition. For arguments that cause no other exception, the method throws `ArgumentException` if and only if the condition given in its section is `false`. The documentation of the method declares this condition in a `<precondition>` tag, which replaces the `<exception>` tag of `ArgumentException`:
+
+`<precondition exception="ArgumentException" condition="StringFormatHelper.AreValidTypeSegments(segments)">...</precondition>`
+
+The predicates follow these rules:
++ A `null` argument of type `String` makes the predicate throw `ArgumentNullException`, as for `IsValidIdentifier` and `IsValidInterfaceName`.
++ A `null` element in a span, a `null` type segment, or a `null` identifier or type argument in a type segment, makes the predicate return `false`.
++ A negative number of type parameters makes the predicate throw `ArgumentOutOfRangeException`, as for the methods whose name begins with `TryParse`, unless specified otherwise.
++ The predicate throws no other exception.
+
 ### Namespace Qualified Name
 
-`string ToNamespaceQualifiedName(IEnumerable<string> parts)` returns a namespace qualified name from a collection of strings.
-+ `parts` must not be `null`, otherwise the method throws `ArgumentNullException`.
+`string ToNamespaceQualifiedName(params ReadOnlySpan<string> parts)` returns a namespace qualified name from a collection of strings.
 + The collection must contain at least one element, otherwise the method throws `ArgumentException`.
 + No element in the collection can be `null`, otherwise the method throws `ArgumentException`.
 + All elements must be valid identifiers (validated using the `IsValidIdentifier` method), otherwise the method throws `ArgumentException`.
++ Condition: `parts.Length > 0 && IdentifierHelper.AreValidIdentifiers(parts)`. See the [Identifier Helper](#identifier-helper) section.
 
-`bool TryParseNamespaceQualifiedName(string namespaceQualifiedName, out IEnumerable<string> parts)` gets a collection of strings from a namespace qualified name.
+`bool IsValidNamespaceQualifiedName(string namespaceQualifiedName)` returns `true` if the string is a valid namespace qualified name, otherwise it returns `false`.
++ `namespaceQualifiedName` must not be `null`, otherwise the method throws `ArgumentNullException`.
++ The method returns `true` if and only if `TryParseNamespaceQualifiedName` returns `true` for the string.
+
+`bool TryParseNamespaceQualifiedName(string namespaceQualifiedName, out ImmutableArray<string> parts)` gets a collection of strings from a namespace qualified name.
 + `namespaceQualifiedName` must not be `null`, otherwise the method throws `ArgumentNullException`.
 + The method returns `false` if the string is not a valid namespace qualified name, otherwise it returns `true` and sets the `parts` output parameter to the collection of strings.
 
@@ -234,17 +264,19 @@ The record does not validate its values. The methods that take type segments as 
 
 ### Type Name
 
-`string ToTypeName(IEnumerable<TypeSegment> segments)` returns a type name from a collection of type segments, from the outermost containing type to the type itself.
-+ `segments` must not be `null`, otherwise the method throws `ArgumentNullException`.
+`string ToTypeName(params ReadOnlySpan<TypeSegment> segments)` returns a type name from a collection of type segments, from the outermost containing type to the type itself.
 + The collection must contain at least one element, otherwise the method throws `ArgumentException`.
 + No element in the collection can be `null`, otherwise the method throws `ArgumentException`.
 + The `Identifier` of each element must not be `null` and must be a valid identifier (validated using the `IsValidIdentifier` method), otherwise the method throws `ArgumentException`.
 + The `GenericParameterCount` of each element must be greater than or equal to zero, otherwise the method throws `ArgumentException`.
 + If the collection contains more than one element, the `GenericParameterCount` of the first element must be greater than zero, otherwise the method throws `ArgumentException`.
 + The sum of the `GenericParameterCount` values must not exceed `int.MaxValue`, otherwise the method throws `ArgumentException`.
++ Condition: `StringFormatHelper.AreValidTypeSegments(segments)`.
 + The type name is the type segments, separated by dots. Each type segment is its `Identifier`, followed, if its `GenericParameterCount` is greater than zero, by a backtick and that number.
 
-`bool TryParseTypeName(string typeName, out (IEnumerable<TypeSegment> Segments, int GenericParameterCount) parts)` gets a collection of type segments, and the total number of type parameters, from a type name.
+`bool AreValidTypeSegments(ReadOnlySpan<TypeSegment> segments)` returns `true` if the collection is valid for `ToTypeName`, according to the rules above, otherwise it returns `false`. In particular, it returns `false` for an empty collection. It throws no exception.
+
+`bool TryParseTypeName(string typeName, out (ImmutableArray<TypeSegment> Segments, int GenericParameterCount) parts)` gets a collection of type segments, and the total number of type parameters, from a type name.
 + `typeName` must not be `null`, otherwise the method throws `ArgumentNullException`.
 + The method returns `false` if the string is not a valid type name, otherwise it returns `true` and fills `parts` with the parsed values. In particular, the method returns `false` if the type name has more than one type segment and the first one does not include a number of type parameters.
 + The method returns `false` if the total number of type parameters exceeds `int.MaxValue`.
@@ -326,8 +358,8 @@ In this section, the *identifier* of a method signature is its method identifier
 
 A *conversion operator identifier* is one of the valid identifiers `op_Implicit`, `op_Explicit` and `op_CheckedExplicit`, compared with ordinal string comparison. An explicit implementation name is never a conversion operator identifier, even if its method identifier is one of these.
 
-`string ToMethodSignature(string identifier, int methodGenericParameterCount, IEnumerable<string> parameters, string returnType, int declaringTypeGenericParameterCount)` returns a method signature from an identifier, a number of type parameters, a collection of parameters and, for a conversion operator, a return type. The number of type parameters of the declaring type is not part of the signature; it is only used to validate `parameters` and `returnType`.
-+ `identifier`, `parameters` and `returnType` must not be `null`, otherwise the method throws `ArgumentNullException`.
+`string ToMethodSignature(string identifier, int methodGenericParameterCount, ReadOnlySpan<string> parameters, string returnType, int declaringTypeGenericParameterCount)` returns a method signature from an identifier, a number of type parameters, a collection of parameters and, for a conversion operator, a return type. The number of type parameters of the declaring type is not part of the signature; it is only used to validate `parameters` and `returnType`.
++ `identifier` and `returnType` must not be `null`, otherwise the method throws `ArgumentNullException`.
 + The identifier must be valid, as defined above, otherwise the method throws `ArgumentException`.
 + `methodGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
 + `methodGenericParameterCount` must be zero if the identifier is `#ctor` or `#cctor`, otherwise the method throws `ArgumentException`.
@@ -338,10 +370,16 @@ A *conversion operator identifier* is one of the valid identifiers `op_Implicit`
 + All elements in `parameters` must be valid parameters, otherwise the method throws `ArgumentException`. An element is valid if `TryParseParameter` returns `true` for it with the values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`.
 + If the identifier is a conversion operator identifier, `returnType` must be a valid parameter type for the values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, as defined in the [Parameter Type](#parameter-type) section, otherwise the method throws `ArgumentException`. The method signature then ends with a tilde (`~`) followed by `returnType`.
 + If the identifier is not a conversion operator identifier, `returnType` must be the empty string, otherwise the method throws `ArgumentException`.
++ Condition: `StringFormatHelper.IsValidMethodSignature(identifier, methodGenericParameterCount, parameters, returnType, declaringTypeGenericParameterCount)`.
 
-`string ToMethodSignature((string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters, string ReturnType) parts, int declaringTypeGenericParameterCount)` is a shortcut to the method above that returns the same result after deconstructing `parts`.
+`bool IsValidMethodSignature(string identifier, int methodGenericParameterCount, ReadOnlySpan<string> parameters, string returnType, int declaringTypeGenericParameterCount)` returns `true` if the values are valid for `ToMethodSignature`, according to the rules above, otherwise it returns `false`.
++ `identifier` and `returnType` must not be `null`, otherwise the method throws `ArgumentNullException`.
++ `methodGenericParameterCount` and `declaringTypeGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
 
-`bool TryParseMethodSignature(string methodSignature, int declaringTypeGenericParameterCount, out (string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters, string ReturnType) parts)` gets an identifier, a number of type parameters, a collection of parameters and a return type from a method signature.
+`string ToMethodSignature((string Identifier, int MethodGenericParameterCount, ImmutableArray<string> Parameters, string ReturnType) parts, int declaringTypeGenericParameterCount)` is a shortcut to the method above that returns the same result after deconstructing `parts`, with `Parameters` passed as a span.
++ Condition: `StringFormatHelper.IsValidMethodSignature(parts.Identifier, parts.MethodGenericParameterCount, parts.Parameters.AsSpan(), parts.ReturnType, declaringTypeGenericParameterCount)`.
+
+`bool TryParseMethodSignature(string methodSignature, int declaringTypeGenericParameterCount, out (string Identifier, int MethodGenericParameterCount, ImmutableArray<string> Parameters, string ReturnType) parts)` gets an identifier, a number of type parameters, a collection of parameters and a return type from a method signature.
 + `methodSignature` must not be `null`, otherwise the method throws `ArgumentNullException`.
 + `declaringTypeGenericParameterCount` represents the total number of type parameters of the declaring type and of the types that contain it. It must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
 + The method returns `false` if the string is not a valid method signature, otherwise it returns `true` and fills `parts` with the parsed values.
@@ -463,17 +501,17 @@ Parameter types without suffix can be generated or parsed using the methods belo
 
 A named type, as opposed to a type parameter, is written as a namespace qualified name followed by one or more type segments, each with optional type arguments. One such type segment is represented by the `ParameterTypeSegment` record, in the `CSharpV.Models` namespace:
 
-`public record ParameterTypeSegment(string Identifier, IEnumerable<string> TypeArguments)`
+`public record ParameterTypeSegment(string Identifier, ImmutableArray<string> TypeArguments)`
 
 | Property Name | Type | Comment |
 | ------------- | ---- | ------- |
 | `Identifier` | `String` | The identifier of the type. |
-| `TypeArguments` | `IEnumerable<String>` | The type arguments of the type parameters that the type declares, each one a parameter type. Empty if the type declares no type parameters. |
+| `TypeArguments` | `ImmutableArray<String>` | The type arguments of the type parameters that the type declares, each one a parameter type. Empty if the type declares no type parameters. |
 
-The record does not validate its values, except that a `null` value of `TypeArguments` is replaced by an empty collection. Two instances are equal if their `Identifier` values are equal, using ordinal string comparison, and their `TypeArguments` contain equal elements in the same order, using ordinal string comparison.
+The record does not validate its values, except that a `default` value of `TypeArguments` is replaced by an empty collection. Two instances are equal if their `Identifier` values are equal, using ordinal string comparison, and their `TypeArguments` contain equal elements in the same order, using ordinal string comparison.
 
-`string ToParameterType(string namespaceQualifiedName, IEnumerable<ParameterTypeSegment> segments, int declaringTypeGenericParameterCount, int methodGenericParameterCount)` returns a parameter type from a namespace qualified name and a collection of type segments, from the outermost containing type to the type itself.
-+ `namespaceQualifiedName` and `segments` must not be `null`, otherwise the method throws `ArgumentNullException`.
+`string ToParameterType(string namespaceQualifiedName, ReadOnlySpan<ParameterTypeSegment> segments, int declaringTypeGenericParameterCount, int methodGenericParameterCount)` returns a parameter type from a namespace qualified name and a collection of type segments, from the outermost containing type to the type itself.
++ `namespaceQualifiedName` must not be `null`, otherwise the method throws `ArgumentNullException`.
 + The namespace qualified name must be valid, otherwise the method throws `ArgumentException`.
 + `declaringTypeGenericParameterCount` and `methodGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
 + The collection must contain at least one element, otherwise the method throws `ArgumentException`.
@@ -482,17 +520,26 @@ The record does not validate its values, except that a `null` value of `TypeArgu
 + No type argument of an element can be `null`, and all must be valid parameter types for the same values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, otherwise the method throws `ArgumentException`. Type arguments can be array or pointer types.
 + If the collection contains more than one element, the `TypeArguments` of the first element must not be empty, otherwise the method throws `ArgumentException`.
 + The nesting depth of the resulting parameter type must not exceed `MaxNestingDepth`, otherwise the method throws `ArgumentException`. See the [Nesting Depth Limit](#nesting-depth-limit) section.
++ Condition: `StringFormatHelper.IsValidNamespaceQualifiedName(namespaceQualifiedName) && StringFormatHelper.AreValidParameterTypeSegments(segments, declaringTypeGenericParameterCount, methodGenericParameterCount)`.
 + The parameter type is `namespaceQualifiedName`, followed by a dot, followed by the type segments separated by dots. Each type segment is its `Identifier`, followed, if its `TypeArguments` is not empty, by a left curly bracket, the type arguments separated by commas, and a right curly bracket.
 
-`string ToParameterType((int TypeParameterIndex, int DeclaringTypeGenericParameterCount, int MethodGenericParameterCount, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) parts)` is a shortcut to one of `ToDeclaringTypeParameterType`, `ToMethodParameterType`, or the overload of `ToParameterType` that takes a collection of type segments, that returns the same result after deconstructing `parts`, according to the rules below:
+`bool AreValidParameterTypeSegments(ReadOnlySpan<ParameterTypeSegment> segments, int declaringTypeGenericParameterCount, int methodGenericParameterCount)` returns `true` if the collection is valid for `ToParameterType`, according to the rules above on `segments`, including the nesting depth of the result, otherwise it returns `false`. In particular, it returns `false` for an empty collection.
++ `declaringTypeGenericParameterCount` and `methodGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
+
+`string ToParameterType((int TypeParameterIndex, int DeclaringTypeGenericParameterCount, int MethodGenericParameterCount, string NamespaceQualifiedName, ImmutableArray<ParameterTypeSegment> Segments) parts)` is a shortcut to one of `ToDeclaringTypeParameterType`, `ToMethodParameterType`, or the overload of `ToParameterType` that takes a collection of type segments, that returns the same result after deconstructing `parts`, according to the rules below:
 + If `TypeParameterIndex` is greater than or equal to zero after deconstruction, one of the following methods is used:
   * `ToDeclaringTypeParameterType` if `DeclaringTypeGenericParameterCount` is greater than zero.
   * `ToMethodParameterType` if `MethodGenericParameterCount` is greater than zero.
   * If one of `DeclaringTypeGenericParameterCount` or `MethodGenericParameterCount` is greater than zero, and the other is not, the actual value of the other count is ignored, even if negative.
   * If neither is greater than zero, or both are, this method throws `ArgumentException`. The caller decides whether `TypeParameterIndex` applies to a type parameter of the declaring type, or the method, by selecting which of `DeclaringTypeGenericParameterCount` or `MethodGenericParameterCount` is greater than zero.
-+ Otherwise, the overload of `ToParameterType` that takes a collection of type segments is used, with the values of `NamespaceQualifiedName`, `Segments`, `DeclaringTypeGenericParameterCount` and `MethodGenericParameterCount`.
++ Otherwise, the overload of `ToParameterType` that takes a collection of type segments is used, with the values of `NamespaceQualifiedName`, `Segments` (as a span), `DeclaringTypeGenericParameterCount` and `MethodGenericParameterCount`.
++ Condition: `StringFormatHelper.IsValidParameterTypeParts(parts)`.
 
-`bool TryParseParameterType(string parameterType, int declaringTypeGenericParameterCount, int methodGenericParameterCount, out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) parts)` gets a type parameter index, or a namespace qualified name and a collection of type segments, from a parameter type.
+`bool IsValidParameterTypeParts((int TypeParameterIndex, int DeclaringTypeGenericParameterCount, int MethodGenericParameterCount, string NamespaceQualifiedName, ImmutableArray<ParameterTypeSegment> Segments) parts)` returns `true` if the values are valid for the tuple overload of `ToParameterType`, otherwise it returns `false`:
++ If `TypeParameterIndex` is greater than or equal to zero, the method returns `true` if exactly one of `DeclaringTypeGenericParameterCount` and `MethodGenericParameterCount` is greater than zero, otherwise it returns `false`. It does not check the index against the count, which is the cause of an `ArgumentOutOfRangeException`, and throws no exception.
++ Otherwise, the method returns the value of `IsValidNamespaceQualifiedName(NamespaceQualifiedName) && AreValidParameterTypeSegments(Segments.AsSpan(), DeclaringTypeGenericParameterCount, MethodGenericParameterCount)`, and throws the exceptions of these predicates.
+
+`bool TryParseParameterType(string parameterType, int declaringTypeGenericParameterCount, int methodGenericParameterCount, out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, ImmutableArray<ParameterTypeSegment> Segments) parts)` gets a type parameter index, or a namespace qualified name and a collection of type segments, from a parameter type.
 + `parameterType` must not be `null`, otherwise the method throws `ArgumentNullException`.
 + `declaringTypeGenericParameterCount` and `methodGenericParameterCount` represent the total number of type parameters of the declaring type and of the types that contain it, and the number of type parameters of the method, respectively. They must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
 + The method returns `false` if the string is not a valid parameter type, or if it is an array or pointer type, otherwise it returns `true` and fills `parts` with the parsed values.
@@ -643,13 +690,14 @@ An array type whose rank is greater than the maximum rank is not valid (a rank e
 
 ### Declaring Type Signature
 
-`string ToDeclaringTypeSignature(string namespaceQualifiedName, IEnumerable<TypeSegment> segments)` returns a declaring type signature from a namespace qualified name and a collection of type segments, from the outermost containing type to the declaring type itself.
-+ `namespaceQualifiedName` and `segments` must not be `null`, otherwise the method throws `ArgumentNullException`.
+`string ToDeclaringTypeSignature(string namespaceQualifiedName, params ReadOnlySpan<TypeSegment> segments)` returns a declaring type signature from a namespace qualified name and a collection of type segments, from the outermost containing type to the declaring type itself.
++ `namespaceQualifiedName` must not be `null`, otherwise the method throws `ArgumentNullException`.
 + `namespaceQualifiedName` must be valid, otherwise the method throws `ArgumentException`.
 + `segments` must be valid for `ToTypeName`, otherwise the method throws `ArgumentException`, as specified in the [Type Name](#type-name) section.
++ Condition: `StringFormatHelper.IsValidNamespaceQualifiedName(namespaceQualifiedName) && StringFormatHelper.AreValidTypeSegments(segments)`.
 + The declaring type signature is `namespaceQualifiedName`, followed by a dot, followed by the type name that `ToTypeName` returns for `segments`.
 
-`bool TryParseDeclaringTypeSignature(string declaringTypeSignature, out (string NamespaceQualifiedName, IEnumerable<TypeSegment> Segments, int GenericParameterCount) parts)` gets a namespace qualified name, a collection of type segments and the total number of type parameters from a declaring type signature.
+`bool TryParseDeclaringTypeSignature(string declaringTypeSignature, out (string NamespaceQualifiedName, ImmutableArray<TypeSegment> Segments, int GenericParameterCount) parts)` gets a namespace qualified name, a collection of type segments and the total number of type parameters from a declaring type signature.
 + `declaringTypeSignature` must not be `null`, otherwise the method throws `ArgumentNullException`.
 + The method divides the string with the namespace split, as specified in the [Full Type Name](#full-type-name) section, and checks the namespace name with `TryParseNamespaceQualifiedName` and the type name with `TryParseTypeName`.
 + The method returns `false` if the split or one of the checks fails, otherwise it returns `true` and fills `parts` with the namespace name and with the values that `TryParseTypeName` returns for the type name.
@@ -664,11 +712,13 @@ Methods `ToDeclaringTypeSignature` and `TryParseDeclaringTypeSignature` are inve
 
 ## Identifier Helper
 
-The identifier helper contains a method used to check that a string is a valid identifier. This method is in the `IdentifierHelper` static class, in the `CSharpV.Models` namespace.
+The identifier helper contains methods used to check that strings are valid identifiers. These methods are in the `IdentifierHelper` static class, in the `CSharpV.Models` namespace.
 
 The definition of a valid identifier can be found in the *Identifiers* section of the [data model specification][data-model-spec].
 
 `bool IsValidIdentifier(string identifier)` returns `true` if the string is a valid identifier, otherwise it returns `false`. The method throws `ArgumentNullException` if `identifier` is `null`, and does not throw any other exception.
+
+`bool AreValidIdentifiers(ReadOnlySpan<string> identifiers)` returns `true` if no element of the collection is `null` and all are valid identifiers (validated using the `IsValidIdentifier` method), otherwise it returns `false`. It returns `true` for an empty collection, and throws no exception. It is the predicate of `ToNamespaceQualifiedName` (see the [Namespace Qualified Name](#namespace-qualified-name) section), and is in this class because it validates identifiers.
 
 Caveat: the method uses the Unicode tables of the runtime it runs on, which are those of the data model specification when it runs on .NET 10. The .NET Standard 2.0 target can run on an older runtime, such as .NET Framework when a Roslyn analyzer is hosted by Visual Studio, whose Unicode tables are older: a character added or recategorized in a later version of Unicode can then be accepted or rejected differently than on .NET 10.
 

@@ -1,7 +1,7 @@
 namespace CSharpV.Models;
 
 using System;
-using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Linq;
 
@@ -11,13 +11,13 @@ using System.Linq;
 /// <param name="Identifier">The identifier of the type.</param>
 /// <param name="TypeArguments">The type arguments of the type parameters that the type declares, each one a parameter type.</param>
 [DebuggerDisplay("{Identifier,nq}")]
-public record ParameterTypeSegment(string Identifier, IEnumerable<string> TypeArguments)
+public record ParameterTypeSegment(string Identifier, ImmutableArray<string> TypeArguments)
 {
     #region Properties
     /// <summary>
     /// Gets the type arguments of the type parameters that the type declares, each one a parameter type. Empty if the type declares no type parameters.
     /// </summary>
-    public IEnumerable<string> TypeArguments { get; init => field = value ?? []; } = TypeArguments ?? [];
+    public ImmutableArray<string> TypeArguments { get; init => field = value.IsDefault ? [] : value; } = TypeArguments.IsDefault ? [] : TypeArguments;
     #endregion
 
     #region Equality

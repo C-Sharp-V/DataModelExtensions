@@ -1,7 +1,7 @@
 namespace CSharpV.Models.Test;
 
 using System;
-using System.Collections.Generic;
+using System.Collections.Immutable;
 using NUnit.Framework;
 
 [TestFixture]
@@ -59,18 +59,23 @@ internal class TypeNameTest
     }
 
     [Test]
-    public void TestToNullSegments()
-    {
-        IEnumerable<TypeSegment> NullSegments = Sample.CreateNull<IEnumerable<TypeSegment>>();
-
-        Assert.That(() => StringFormatHelper.ToTypeName(NullSegments),
-                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("segments"));
-    }
-
-    [Test]
     public void TestToEmptySegments()
         => Assert.That(() => StringFormatHelper.ToTypeName([]),
                        Throws.ArgumentException.With.Message.EqualTo("A type name contains at least one type segment. (Parameter 'segments')"));
+
+    [Test]
+    public void TestToDefaultSegments()
+    {
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(() => StringFormatHelper.ToTypeName(default),
+                    Throws.ArgumentException.With.Message.EqualTo("A type name contains at least one type segment. (Parameter 'segments')"));
+        Assert.That(() => StringFormatHelper.ToTypeName(default(ImmutableArray<TypeSegment>).AsSpan()),
+                    Throws.ArgumentException.With.Message.EqualTo("A type name contains at least one type segment. (Parameter 'segments')"));
+    }
+
+    [Test]
+    public void TestToSeparateArguments()
+        => Assert.That(StringFormatHelper.ToTypeName(new TypeSegment("Outer", 1), new TypeSegment("Inner", 1)), Is.EqualTo("Outer`1.Inner`1"));
 
     [Test]
     public void TestToNullSegment()
@@ -124,7 +129,7 @@ internal class TypeNameTest
     [TestCase("Outer`1.Inner`2147483646", new[] { "Outer", "Inner" }, new[] { 1, int.MaxValue - 1 }, int.MaxValue)]
     public void TestTryParse(string typeName, string[] identifiers, int[] genericParameterCounts, int totalGenericParameterCount)
     {
-        bool IsValid = StringFormatHelper.TryParseTypeName(typeName, out (IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts);
+        bool IsValid = StringFormatHelper.TryParseTypeName(typeName, out (ImmutableArray<TypeSegment> Segments, int GenericParameterCount) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.True);
@@ -166,7 +171,7 @@ internal class TypeNameTest
     [TestCase("Outer`1.Inner`2147483647")]
     public void TestTryParseInvalid(string typeName)
     {
-        bool IsValid = StringFormatHelper.TryParseTypeName(typeName, out (IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts);
+        bool IsValid = StringFormatHelper.TryParseTypeName(typeName, out (ImmutableArray<TypeSegment> Segments, int GenericParameterCount) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.False);
@@ -177,7 +182,7 @@ internal class TypeNameTest
     [Test]
     public void TestTryParseEmpty()
     {
-        bool IsValid = StringFormatHelper.TryParseTypeName(string.Empty, out (IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts);
+        bool IsValid = StringFormatHelper.TryParseTypeName(string.Empty, out (ImmutableArray<TypeSegment> Segments, int GenericParameterCount) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.False);
@@ -189,7 +194,9 @@ internal class TypeNameTest
     public void TestTryParseNull()
     {
         string NullTypeName = Sample.CreateNull<string>();
-        Assert.That(() => StringFormatHelper.TryParseTypeName(NullTypeName, out _), Throws.TypeOf<ArgumentNullException>());
+
+        Assert.That(() => StringFormatHelper.TryParseTypeName(NullTypeName, out _),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("typeName"));
     }
 
     [Test]
@@ -198,7 +205,7 @@ internal class TypeNameTest
         const char ArabicIndicDigitOne = (char)0x0661;
         string TypeName = $"List`{ArabicIndicDigitOne}";
 
-        bool IsValid = StringFormatHelper.TryParseTypeName(TypeName, out (IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts);
+        bool IsValid = StringFormatHelper.TryParseTypeName(TypeName, out (ImmutableArray<TypeSegment> Segments, int GenericParameterCount) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.False);
@@ -215,10 +222,10 @@ internal class TypeNameTest
     [TestCase("Outer`1.Plain.Inner`3")]
     public void TestParseThenBuild(string typeName)
     {
-        bool IsValid = StringFormatHelper.TryParseTypeName(typeName, out (IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts);
+        bool IsValid = StringFormatHelper.TryParseTypeName(typeName, out (ImmutableArray<TypeSegment> Segments, int GenericParameterCount) Parts);
         Assert.That(IsValid, Is.True);
 
-        string Result = StringFormatHelper.ToTypeName(Parts.Segments);
+        string Result = StringFormatHelper.ToTypeName(Parts.Segments.AsSpan());
 
         Assert.That(Result, Is.EqualTo(typeName));
     }
@@ -233,10 +240,59 @@ internal class TypeNameTest
         TypeSegment[] Segments = Sample.CreateSegments(identifiers, genericParameterCounts);
         string TypeName = StringFormatHelper.ToTypeName(Segments);
 
-        bool IsValid = StringFormatHelper.TryParseTypeName(TypeName, out (IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts);
+        bool IsValid = StringFormatHelper.TryParseTypeName(TypeName, out (ImmutableArray<TypeSegment> Segments, int GenericParameterCount) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.True);
         Assert.That(Parts.Segments, Is.EqualTo(Segments));
+    }
+
+    [TestCase(new[] { "Int32" }, new[] { 0 })]
+    [TestCase(new[] { "Tuple" }, new[] { 12 })]
+    [TestCase(new[] { "Outer", "Inner" }, new[] { 1, 1 })]
+    [TestCase(new[] { "Outer", "Plain" }, new[] { 2, 0 })]
+    [TestCase(new[] { "Outer", "Inner" }, new[] { 1, int.MaxValue - 1 })]
+    public void TestAreValidTypeSegments(string[] identifiers, int[] genericParameterCounts)
+        => Assert.That(StringFormatHelper.AreValidTypeSegments(Sample.CreateSegments(identifiers, genericParameterCounts)), Is.True);
+
+    [TestCase(new[] { "1x" }, new[] { 1 })]
+    [TestCase(new[] { "#ctor" }, new[] { 0 })]
+    [TestCase(new[] { "Outer", "a.b" }, new[] { 1, 0 })]
+    [TestCase(new[] { "List" }, new[] { Sample.NegativeCount })]
+    [TestCase(new[] { "Outer", "List" }, new[] { 1, Sample.NegativeCount })]
+    [TestCase(new[] { "Outer", "Inner" }, new[] { 0, 1 })]
+    [TestCase(new[] { "Outer", "Inner", "Deepest" }, new[] { 0, 1, 1 })]
+    [TestCase(new[] { "Outer", "Inner" }, new[] { int.MaxValue, 1 })]
+    public void TestAreValidTypeSegmentsInvalid(string[] identifiers, int[] genericParameterCounts)
+        => Assert.That(StringFormatHelper.AreValidTypeSegments(Sample.CreateSegments(identifiers, genericParameterCounts)), Is.False);
+
+    [Test]
+    public void TestAreValidTypeSegmentsEmpty()
+    {
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(StringFormatHelper.AreValidTypeSegments([]), Is.False);
+        Assert.That(StringFormatHelper.AreValidTypeSegments(default), Is.False);
+        Assert.That(StringFormatHelper.AreValidTypeSegments(default(ImmutableArray<TypeSegment>).AsSpan()), Is.False);
+    }
+
+    [Test]
+    public void TestAreValidTypeSegmentsEmptyIdentifier()
+    {
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(StringFormatHelper.AreValidTypeSegments([new TypeSegment(string.Empty, 0)]), Is.False);
+        Assert.That(StringFormatHelper.AreValidTypeSegments([new TypeSegment("Outer", 1), new TypeSegment(string.Empty, 0)]), Is.False);
+    }
+
+    [Test]
+    public void TestAreValidTypeSegmentsNull()
+    {
+        TypeSegment NullSegment = Sample.CreateNull<TypeSegment>();
+        string NullIdentifier = Sample.CreateNull<string>();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(StringFormatHelper.AreValidTypeSegments([NullSegment]), Is.False);
+        Assert.That(StringFormatHelper.AreValidTypeSegments([new TypeSegment("Outer", 1), NullSegment]), Is.False);
+        Assert.That(StringFormatHelper.AreValidTypeSegments([new TypeSegment(NullIdentifier, 0)]), Is.False);
+        Assert.That(StringFormatHelper.AreValidTypeSegments([new TypeSegment("Outer", 1), new TypeSegment(NullIdentifier, 0)]), Is.False);
     }
 }

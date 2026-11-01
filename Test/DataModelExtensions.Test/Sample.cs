@@ -1,5 +1,6 @@
 namespace CSharpV.Models.Test;
 
+using System;
 using System.Collections.Generic;
 
 internal static class Sample
@@ -34,8 +35,8 @@ internal static class Sample
         return Segments;
     }
 
-    public static ParameterTypeSegment[] CreateSingleSegment(string identifier, IEnumerable<string> typeArguments)
-        => [new(identifier, typeArguments)];
+    public static ParameterTypeSegment[] CreateSingleSegment(string identifier, ReadOnlySpan<string> typeArguments)
+        => [new(identifier, [.. typeArguments])];
 
     public static string[] CreateList(params IEnumerable<string> items)
         => [.. items];

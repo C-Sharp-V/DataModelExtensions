@@ -1,7 +1,7 @@
 namespace CSharpV.Models.Test;
 
 using System;
-using System.Collections.Generic;
+using System.Collections.Immutable;
 using NUnit.Framework;
 
 [TestFixture]
@@ -82,7 +82,7 @@ internal class NestingDepthTest
         Assert.That(StringFormatHelper.ToParameter(ArrayDepth2, isByReference: true, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
                     Is.EqualTo($"{ArrayDepth2}@"));
         Assert.That(() => StringFormatHelper.ToParameter(ArrayDepth3, isByReference: true, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0),
-                    Throws.TypeOf<ArgumentException>());
+                    Throws.ArgumentException.With.Message.EqualTo($"'{ArrayDepth3}' is not a valid parameter type. (Parameter 'parameterType')"));
     }
 
     [Test]
@@ -131,7 +131,7 @@ internal class NestingDepthTest
                                                                 [new ParameterTypeSegment(ListIdentifier, [ArrayDepth2])],
                                                                 declaringTypeGenericParameterCount: 0,
                                                                 methodGenericParameterCount: 0),
-                       Throws.TypeOf<ArgumentException>());
+                       Throws.ArgumentException.With.Message.EqualTo($"'{ArrayDepth2}' contains a parameter type that is invalid or nested too deeply. (Parameter 'segments')"));
 
     [TestCase($"Fill({ArrayDepth2}@)", ExpectedResult = true)]
     [TestCase($"Fill({ArrayDepth3})", ExpectedResult = false)]
@@ -145,7 +145,7 @@ internal class NestingDepthTest
         bool IsValid = StringFormatHelper.TryParseParameterType(Depth3,
                                                                 declaringTypeGenericParameterCount: 0,
                                                                 methodGenericParameterCount: 0,
-                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, IEnumerable<ParameterTypeSegment> Segments) Parts);
+                                                                out (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, ImmutableArray<ParameterTypeSegment> Segments) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.False);
@@ -183,7 +183,36 @@ internal class NestingDepthTest
                                                                 [new ParameterTypeSegment(ListIdentifier, [Depth0, typeArgument])],
                                                                 declaringTypeGenericParameterCount: 0,
                                                                 methodGenericParameterCount: 0),
-                       Throws.TypeOf<ArgumentException>());
+                       Throws.ArgumentException.With.Message.EqualTo($"'{Depth0},{typeArgument}' contains a parameter type that is invalid or nested too deeply. (Parameter 'segments')"));
+
+    [Test]
+    public void TestAreValidParameterTypeSegmentsAtLimit()
+    {
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(StringFormatHelper.AreValidParameterTypeSegments([new ParameterTypeSegment(ListIdentifier, [Depth1])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Is.True);
+        Assert.That(StringFormatHelper.IsValidParameterTypeParts((-1, 0, 0, Sample.GenericNamespace, [new ParameterTypeSegment(ListIdentifier, [Depth1])])), Is.True);
+    }
+
+    [TestCase(Depth2)]
+    [TestCase(Depth3)]
+    [TestCase(ArrayDepth2)]
+    public void TestAreValidParameterTypeSegmentsOverLimit(string typeArgument)
+    {
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(StringFormatHelper.AreValidParameterTypeSegments([new ParameterTypeSegment(ListIdentifier, [Depth0, typeArgument])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Is.False);
+        Assert.That(StringFormatHelper.AreValidParameterTypeSegments([new ParameterTypeSegment("Outer", [Depth0]), new ParameterTypeSegment("Inner", [typeArgument])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Is.False);
+        Assert.That(StringFormatHelper.IsValidParameterTypeParts((-1, 0, 0, Sample.GenericNamespace, [new ParameterTypeSegment(ListIdentifier, [typeArgument])])), Is.False);
+    }
+
+    [Test]
+    public void TestAreValidParameterTypeSegmentsZeroLimit()
+    {
+        StringFormatHelper.MaxNestingDepth = 0;
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(StringFormatHelper.AreValidParameterTypeSegments([new ParameterTypeSegment(ListIdentifier, [])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Is.True);
+        Assert.That(StringFormatHelper.AreValidParameterTypeSegments([new ParameterTypeSegment(ListIdentifier, [Depth0])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Is.False);
+    }
 
     [Test]
     public void TestToParameterTypeFromTupleAtLimit()
@@ -197,7 +226,7 @@ internal class NestingDepthTest
     [TestCase(Depth3)]
     public void TestToParameterTypeFromTupleOverLimit(string typeArgument)
         => Assert.That(() => StringFormatHelper.ToParameterType((-1, 0, 0, Sample.GenericNamespace, [new ParameterTypeSegment(ListIdentifier, [typeArgument])])),
-                       Throws.TypeOf<ArgumentException>());
+                       Throws.ArgumentException.With.Message.EqualTo($"'{typeArgument}' contains a parameter type that is invalid or nested too deeply. (Parameter 'segments')"));
 
     [Test]
     public void TestBuildThenParseAtLimit()
@@ -229,12 +258,12 @@ internal class NestingDepthTest
     [Test]
     public void TestToMethodSignatureOverLimit()
         => Assert.That(() => StringFormatHelper.ToMethodSignature(MethodIdentifier, methodGenericParameterCount: 0, [Depth0, Depth3], returnType: string.Empty, declaringTypeGenericParameterCount: 0),
-                       Throws.TypeOf<ArgumentException>());
+                       Throws.ArgumentException.With.Message.EqualTo($"'{Depth0},{Depth3}' contains an invalid parameter. (Parameter 'parameters')"));
 
     [Test]
     public void TestToMethodSignatureFromTupleOverLimit()
         => Assert.That(() => StringFormatHelper.ToMethodSignature((MethodIdentifier, 0, [Depth3], string.Empty), declaringTypeGenericParameterCount: 0),
-                       Throws.TypeOf<ArgumentException>());
+                       Throws.ArgumentException.With.Message.EqualTo($"'{Depth3}' contains an invalid parameter. (Parameter 'parameters')"));
 
     [Test]
     public void TestMethodContractAtLimit()
@@ -315,7 +344,7 @@ internal class NestingDepthTest
     {
         FullMethodName Instance = Sample.CreateFullMethodName(SignatureOverLimit);
 
-        Assert.That(() => StringFormatHelper.ToFullMethodSignature(Instance), Throws.ArgumentException);
+        Assert.That(() => StringFormatHelper.ToFullMethodSignature(Instance), Throws.ArgumentException.With.Message.EqualTo("The full name of the method is not valid. (Parameter 'fullMethodName')"));
     }
 
     [TestCase($"Ns.Outer{{{Depth1}}}.Inner{{{Depth1}}}", ExpectedResult = true)]
@@ -343,7 +372,7 @@ internal class NestingDepthTest
                                                                 [new ParameterTypeSegment("Outer", [Depth0]), new ParameterTypeSegment("Inner", [Depth2])],
                                                                 declaringTypeGenericParameterCount: 0,
                                                                 methodGenericParameterCount: 0),
-                       Throws.TypeOf<ArgumentException>());
+                       Throws.ArgumentException.With.Message.EqualTo($"'{Depth2}' contains a parameter type that is invalid or nested too deeply. (Parameter 'segments')"));
 
     [TestCase("System#IDisposable", ExpectedResult = true)]
     [TestCase("System#IEquatable{T}", ExpectedResult = true)]
@@ -367,7 +396,7 @@ internal class NestingDepthTest
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(StringFormatHelper.TryParseExplicitImplementationName($"{InterfaceName}#Equals", out _), Is.False);
         Assert.That(StringFormatHelper.TryParseMethodSignature($"{InterfaceName}#Equals(System.Int32)", declaringTypeGenericParameterCount: 0, out _), Is.False);
-        Assert.That(() => StringFormatHelper.ToExplicitImplementationName(InterfaceName, "Equals"), Throws.TypeOf<ArgumentException>());
+        Assert.That(() => StringFormatHelper.ToExplicitImplementationName(InterfaceName, "Equals"), Throws.ArgumentException.With.Message.EqualTo($"'{InterfaceName}' is not a valid interface name, or is nested too deeply. (Parameter 'interfaceName')"));
     }
 
     [Test]
@@ -384,5 +413,5 @@ internal class NestingDepthTest
     [Test]
     public void TestToMethodSignatureReturnTypeOverLimit()
         => Assert.That(() => StringFormatHelper.ToMethodSignature("op_Implicit", methodGenericParameterCount: 0, [Depth0], Depth3, declaringTypeGenericParameterCount: 0),
-                       Throws.TypeOf<ArgumentException>());
+                       Throws.ArgumentException.With.Message.EqualTo($"'{Depth3}' is not a valid parameter type, or is nested too deeply. (Parameter 'returnType')"));
 }

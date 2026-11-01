@@ -51,6 +51,20 @@ internal class ParameterTest
     }
 
     [Test]
+    public void TestToNullCheckedFirst()
+    {
+        string NullParameterType = Sample.CreateNull<string>();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(() => StringFormatHelper.ToParameter(NullParameterType, isByReference: false, Sample.NegativeCount, methodGenericParameterCount: 0),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("parameterType"));
+        Assert.That(() => StringFormatHelper.ToParameter(NullParameterType, isByReference: false, declaringTypeGenericParameterCount: 0, Sample.NegativeCount),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("parameterType"));
+        Assert.That(() => StringFormatHelper.ToParameter((NullParameterType, true), Sample.NegativeCount, methodGenericParameterCount: 0),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("parameterType"));
+    }
+
+    [Test]
     public void TestToNegativeCount()
     {
         using IDisposable Scope = Assert.EnterMultipleScope();

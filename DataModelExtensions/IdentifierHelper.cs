@@ -4,7 +4,7 @@ using System;
 using System.Globalization;
 
 /// <summary>
-/// Provides a method to check that a string is a valid identifier.
+/// Provides methods to check that strings are valid identifiers.
 /// </summary>
 public static class IdentifierHelper
 {
@@ -22,6 +22,20 @@ public static class IdentifierHelper
 
         for (int i = 1; i < identifier.Length; i++)
             if (!IsPartCharacter(identifier[i]))
+                return false;
+
+        return true;
+    }
+
+    /// <summary>
+    /// Checks whether all strings in a collection are valid identifiers.
+    /// </summary>
+    /// <param name="identifiers">The strings to check.</param>
+    /// <returns><see langword="true"/> if no element of <paramref name="identifiers"/> is <see langword="null"/> and all are valid identifiers, including when the collection is empty; otherwise, <see langword="false"/>.</returns>
+    public static bool AreValidIdentifiers(ReadOnlySpan<string> identifiers)
+    {
+        foreach (string Identifier in identifiers)
+            if (Identifier is null || !IsValidIdentifier(Identifier))
                 return false;
 
         return true;

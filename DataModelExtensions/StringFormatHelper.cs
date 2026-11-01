@@ -1,7 +1,7 @@
 namespace CSharpV.Models;
 
 using System;
-using System.Collections.Generic;
+using System.Collections.Immutable;
 
 /// <summary>
 /// Provides methods to validate the format of the strings used in the data model, and to build these strings from parts or from objects of the data model.
@@ -12,24 +12,27 @@ public static partial class StringFormatHelper
     /// Returns a namespace qualified name built from identifiers.
     /// </summary>
     /// <param name="parts">The identifiers.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="parts"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="parts"/> is empty, contains a <see langword="null"/> element, or contains a string that is not a valid identifier.</exception>
-    public static string ToNamespaceQualifiedName(IEnumerable<string> parts)
+    /// <precondition exception="ArgumentException" condition="parts.Length > 0 &amp;&amp; IdentifierHelper.AreValidIdentifiers(parts)"><paramref name="parts"/> is empty, contains a <see langword="null"/> element, or contains a string that is not a valid identifier.</precondition>
+    public static string ToNamespaceQualifiedName(params ReadOnlySpan<string> parts)
     {
-        ArgumentNullException.ThrowIfNull(parts);
-
-        List<string> IdentifierList = [.. parts];
-
-        if (IdentifierList.Count == 0)
+        if (parts.Length == 0)
             throw new ArgumentException("A namespace qualified name contains at least one identifier.", nameof(parts));
 
-        ThrowIfContainsNull(IdentifierList, nameof(parts));
+        ThrowIfContainsNull(parts, nameof(parts));
 
-        foreach (string Identifier in IdentifierList)
+        foreach (string Identifier in parts)
             ThrowIfInvalidIdentifier(Identifier, nameof(parts));
 
-        return string.Join(Separator, IdentifierList);
+        return string.Join(Separator, parts.ToArray());
     }
+
+    /// <summary>
+    /// Checks whether a string is a valid namespace qualified name.
+    /// </summary>
+    /// <param name="namespaceQualifiedName">The string to check.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="namespaceQualifiedName"/> is <see langword="null"/>.</exception>
+    public static bool IsValidNamespaceQualifiedName(string namespaceQualifiedName)
+        => TryParseNamespaceQualifiedName(namespaceQualifiedName, out _);
 
     /// <summary>
     /// Gets the identifiers of a namespace qualified name.
@@ -38,7 +41,7 @@ public static partial class StringFormatHelper
     /// <param name="parts">The identifiers upon return.</param>
     /// <returns><see langword="true"/> if <paramref name="namespaceQualifiedName"/> is valid; otherwise, <see langword="false"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="namespaceQualifiedName"/> is <see langword="null"/>.</exception>
-    public static bool TryParseNamespaceQualifiedName(string namespaceQualifiedName, out IEnumerable<string> parts)
+    public static bool TryParseNamespaceQualifiedName(string namespaceQualifiedName, out ImmutableArray<string> parts)
     {
         ArgumentNullException.ThrowIfNull(namespaceQualifiedName);
 
@@ -46,7 +49,7 @@ public static partial class StringFormatHelper
 
         if (Array.TrueForAll(IdentifierList, IdentifierHelper.IsValidIdentifier))
         {
-            parts = IdentifierList;
+            parts = [.. IdentifierList];
             return true;
         }
 

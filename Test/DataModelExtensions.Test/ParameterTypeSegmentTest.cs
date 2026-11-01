@@ -1,7 +1,7 @@
 namespace CSharpV.Models.Test;
 
 using System;
-using System.Collections.Generic;
+using System.Collections.Immutable;
 using NUnit.Framework;
 
 [TestFixture]
@@ -14,7 +14,7 @@ internal class ParameterTypeSegmentTest
     [Test]
     public void TestMembers()
     {
-        string[] TypeArguments = [KeyType, ValueType];
+        ImmutableArray<string> TypeArguments = [KeyType, ValueType];
 
         ParameterTypeSegment Instance = new(Identifier, TypeArguments);
 
@@ -24,29 +24,29 @@ internal class ParameterTypeSegmentTest
     }
 
     [Test]
-    public void TestNullTypeArguments()
+    public void TestDefaultTypeArguments()
     {
-        IEnumerable<string> NullCollection = Sample.CreateNull<IEnumerable<string>>();
+        ParameterTypeSegment Instance = new(Identifier, default);
 
-        ParameterTypeSegment Instance = new(Identifier, NullCollection);
-
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Instance.TypeArguments.IsDefault, Is.False);
         Assert.That(Instance.TypeArguments, Is.Empty);
     }
 
     [Test]
-    public void TestNullTypeArgumentsInit()
+    public void TestDefaultTypeArgumentsInit()
     {
-        IEnumerable<string> NullCollection = Sample.CreateNull<IEnumerable<string>>();
+        ParameterTypeSegment Instance = new ParameterTypeSegment(Identifier, [KeyType]) with { TypeArguments = default };
 
-        ParameterTypeSegment Instance = new ParameterTypeSegment(Identifier, [KeyType]) with { TypeArguments = NullCollection };
-
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Instance.TypeArguments.IsDefault, Is.False);
         Assert.That(Instance.TypeArguments, Is.Empty);
     }
 
     [Test]
     public void TestTypeArgumentsInit()
     {
-        string[] TypeArguments = [KeyType, ValueType];
+        ImmutableArray<string> TypeArguments = [KeyType, ValueType];
 
         ParameterTypeSegment Instance = new ParameterTypeSegment(Identifier, []) with { TypeArguments = TypeArguments };
 
@@ -58,7 +58,7 @@ internal class ParameterTypeSegmentTest
     {
         const string InvalidIdentifier = "not valid";
         string NullString = Sample.CreateNull<string>();
-        string[] TypeArguments = [Sample.Invalid, NullString];
+        ImmutableArray<string> TypeArguments = [Sample.Invalid, NullString];
 
         ParameterTypeSegment Instance = new(InvalidIdentifier, TypeArguments);
 
@@ -68,10 +68,10 @@ internal class ParameterTypeSegmentTest
     }
 
     [Test]
-    public void TestEqualWithDifferentCollections()
+    public void TestEqualWithDifferentArrays()
     {
-        string[] FirstTypeArguments = [KeyType, ValueType];
-        List<string> SecondTypeArguments = [KeyType, ValueType];
+        ImmutableArray<string> FirstTypeArguments = [KeyType, ValueType];
+        ImmutableArray<string> SecondTypeArguments = [KeyType, ValueType];
         ParameterTypeSegment First = new(Identifier, FirstTypeArguments);
         ParameterTypeSegment Second = new(Identifier, SecondTypeArguments);
 
@@ -83,9 +83,8 @@ internal class ParameterTypeSegmentTest
     [Test]
     public void TestEqualNoTypeArguments()
     {
-        IEnumerable<string> NullCollection = Sample.CreateNull<IEnumerable<string>>();
         ParameterTypeSegment First = new(Identifier, []);
-        ParameterTypeSegment Second = new(Identifier, NullCollection);
+        ParameterTypeSegment Second = new(Identifier, default);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(First, Is.EqualTo(Second));

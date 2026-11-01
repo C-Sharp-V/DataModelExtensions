@@ -21,6 +21,7 @@ public static partial class StringFormatHelper
     /// <exception cref="ArgumentException"><paramref name="parameterType"/> is not a valid parameter type.</exception>
     public static string ToParameter(string parameterType, bool isByReference, int declaringTypeGenericParameterCount, int methodGenericParameterCount)
     {
+        ArgumentNullException.ThrowIfNull(parameterType);
         ArgumentOutOfRangeException.ThrowIfNegative(declaringTypeGenericParameterCount);
         ArgumentOutOfRangeException.ThrowIfNegative(methodGenericParameterCount);
 

@@ -2,6 +2,7 @@ namespace CSharpV.Models;
 
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 
 /// <content>
 /// Contains the methods for method signatures.
@@ -23,34 +24,31 @@ public static partial class StringFormatHelper
     /// <param name="parameters">The parameters.</param>
     /// <param name="returnType">The return type of a conversion operator, or the empty string for any other method.</param>
     /// <param name="declaringTypeGenericParameterCount">The total number of type parameters of the declaring type and of the types that contain it.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="identifier"/>, <paramref name="parameters"/> or <paramref name="returnType"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="identifier"/> is not valid, <paramref name="identifier"/> is <c>#ctor</c> or <c>#cctor</c> and <paramref name="methodGenericParameterCount"/> is greater than zero, <paramref name="identifier"/> is <c>#cctor</c> and <paramref name="parameters"/> is not empty, <paramref name="parameters"/> contains a <see langword="null"/> element or a string that is not a valid parameter, or <paramref name="returnType"/> is not a valid parameter type for a conversion operator, or not the empty string for any other method.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="identifier"/> or <paramref name="returnType"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="methodGenericParameterCount"/> or <paramref name="declaringTypeGenericParameterCount"/> is negative.</exception>
+    /// <precondition exception="ArgumentException" condition="StringFormatHelper.IsValidMethodSignature(identifier, methodGenericParameterCount, parameters, returnType, declaringTypeGenericParameterCount)"><paramref name="identifier"/> is not valid, <paramref name="identifier"/> is <c>#ctor</c> or <c>#cctor</c> and <paramref name="methodGenericParameterCount"/> is greater than zero, <paramref name="identifier"/> is <c>#cctor</c> and <paramref name="parameters"/> is not empty, <paramref name="parameters"/> contains a <see langword="null"/> element or a string that is not a valid parameter, or <paramref name="returnType"/> is not a valid parameter type for a conversion operator, or not the empty string for any other method.</precondition>
     public static string ToMethodSignature(string identifier,
                                            int methodGenericParameterCount,
-                                           IEnumerable<string> parameters,
+                                           ReadOnlySpan<string> parameters,
                                            string returnType,
                                            int declaringTypeGenericParameterCount)
     {
         ArgumentNullException.ThrowIfNull(identifier);
-        ArgumentNullException.ThrowIfNull(parameters);
         ArgumentNullException.ThrowIfNull(returnType);
         ArgumentOutOfRangeException.ThrowIfNegative(methodGenericParameterCount);
         ArgumentOutOfRangeException.ThrowIfNegative(declaringTypeGenericParameterCount);
 
         ThrowIfInvalidMethodIdentifier(identifier, methodGenericParameterCount);
+        ThrowIfContainsNull(parameters, nameof(parameters));
+        ThrowIfInvalidParameterList(parameters, declaringTypeGenericParameterCount, methodGenericParameterCount, nameof(parameters));
 
-        List<string> ParameterList = [.. parameters];
-        ThrowIfContainsNull(ParameterList, nameof(parameters));
-        ThrowIfInvalidParameterList(ParameterList, declaringTypeGenericParameterCount, methodGenericParameterCount, nameof(parameters));
-
-        if (IsStaticConstructorName(identifier) && ParameterList.Count > 0)
+        if (!IsValidStaticConstructorParameterList(identifier, parameters))
             throw new ArgumentException("A static constructor has no parameters.", nameof(parameters));
 
         ThrowIfInvalidReturnType(identifier, returnType, declaringTypeGenericParameterCount, methodGenericParameterCount);
 
         string TypeParameters = methodGenericParameterCount > 0 ? $"{DoubleBacktick}{methodGenericParameterCount}" : string.Empty;
-        string Parameters = ParameterList.Count > 0 ? $"{ParametersStart}{string.Join(ListSeparator, ParameterList)}{ParametersEnd}" : string.Empty;
+        string Parameters = parameters.Length > 0 ? $"{ParametersStart}{string.Join(ListSeparator, parameters.ToArray())}{ParametersEnd}" : string.Empty;
         string ReturnType = returnType.Length > 0 ? $"{ReturnTypeStart}{returnType}" : string.Empty;
 
         return $"{identifier}{TypeParameters}{Parameters}{ReturnType}";
@@ -61,12 +59,40 @@ public static partial class StringFormatHelper
     /// </summary>
     /// <param name="parts">The identifier, the number of type parameters of the method, the parameters and the return type.</param>
     /// <param name="declaringTypeGenericParameterCount">The total number of type parameters of the declaring type and of the types that contain it.</param>
-    /// <exception cref="ArgumentNullException">The identifier, the parameters or the return type in <paramref name="parts"/> are <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">The values in <paramref name="parts"/> are not valid, as specified for <see cref="ToMethodSignature(string, int, IEnumerable{string}, string, int)"/>.</exception>
+    /// <exception cref="ArgumentNullException">The identifier or the return type in <paramref name="parts"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The number of type parameters in <paramref name="parts"/>, or <paramref name="declaringTypeGenericParameterCount"/>, is negative.</exception>
-    public static string ToMethodSignature((string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters, string ReturnType) parts,
+    /// <precondition exception="ArgumentException" condition="StringFormatHelper.IsValidMethodSignature(parts.Identifier, parts.MethodGenericParameterCount, parts.Parameters.AsSpan(), parts.ReturnType, declaringTypeGenericParameterCount)">The values in <paramref name="parts"/> are not valid, as specified for <see cref="ToMethodSignature(string, int, ReadOnlySpan{string}, string, int)"/>.</precondition>
+    public static string ToMethodSignature((string Identifier, int MethodGenericParameterCount, ImmutableArray<string> Parameters, string ReturnType) parts,
                                            int declaringTypeGenericParameterCount)
-        => ToMethodSignature(parts.Identifier, parts.MethodGenericParameterCount, parts.Parameters, parts.ReturnType, declaringTypeGenericParameterCount);
+        => ToMethodSignature(parts.Identifier, parts.MethodGenericParameterCount, parts.Parameters.AsSpan(), parts.ReturnType, declaringTypeGenericParameterCount);
+
+    /// <summary>
+    /// Checks whether values are valid for <see cref="ToMethodSignature(string, int, ReadOnlySpan{string}, string, int)"/>.
+    /// </summary>
+    /// <param name="identifier">The identifier, <c>#ctor</c> for a constructor, <c>#cctor</c> for a static constructor, or an explicit implementation name.</param>
+    /// <param name="methodGenericParameterCount">The number of type parameters of the method.</param>
+    /// <param name="parameters">The parameters.</param>
+    /// <param name="returnType">The return type of a conversion operator, or the empty string for any other method.</param>
+    /// <param name="declaringTypeGenericParameterCount">The total number of type parameters of the declaring type and of the types that contain it.</param>
+    /// <returns><see langword="true"/> if <paramref name="identifier"/> is valid, has no type parameters if it is <c>#ctor</c> or <c>#cctor</c> and no parameters if it is <c>#cctor</c>, <paramref name="parameters"/> contains only valid parameters, and <paramref name="returnType"/> is a valid parameter type for a conversion operator, or the empty string for any other method; otherwise, <see langword="false"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="identifier"/> or <paramref name="returnType"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="methodGenericParameterCount"/> or <paramref name="declaringTypeGenericParameterCount"/> is negative.</exception>
+    public static bool IsValidMethodSignature(string identifier,
+                                              int methodGenericParameterCount,
+                                              ReadOnlySpan<string> parameters,
+                                              string returnType,
+                                              int declaringTypeGenericParameterCount)
+    {
+        ArgumentNullException.ThrowIfNull(identifier);
+        ArgumentNullException.ThrowIfNull(returnType);
+        ArgumentOutOfRangeException.ThrowIfNegative(methodGenericParameterCount);
+        ArgumentOutOfRangeException.ThrowIfNegative(declaringTypeGenericParameterCount);
+
+        return IsValidMethodName(identifier, methodGenericParameterCount) &&
+               IsValidParameterList(parameters, declaringTypeGenericParameterCount, methodGenericParameterCount) &&
+               IsValidStaticConstructorParameterList(identifier, parameters) &&
+               IsValidReturnType(identifier, returnType.Length > 0, returnType, declaringTypeGenericParameterCount, methodGenericParameterCount);
+    }
 
     /// <summary>
     /// Gets the identifier, the number of type parameters, the parameters and the return type of a method signature.
@@ -79,20 +105,21 @@ public static partial class StringFormatHelper
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="declaringTypeGenericParameterCount"/> is negative.</exception>
     public static bool TryParseMethodSignature(string methodSignature,
                                                int declaringTypeGenericParameterCount,
-                                               out (string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters, string ReturnType) parts)
+                                               out (string Identifier, int MethodGenericParameterCount, ImmutableArray<string> Parameters, string ReturnType) parts)
     {
         ArgumentNullException.ThrowIfNull(methodSignature);
         ArgumentOutOfRangeException.ThrowIfNegative(declaringTypeGenericParameterCount);
 
         SplitReturnType(methodSignature, out string MethodNameAndParameters, out bool HasReturnType, out string ReturnType);
         SplitArguments(MethodNameAndParameters, ParametersStart, ParametersEnd, out string MethodName, out List<string> ParameterList);
+        ImmutableArray<string> Parameters = [.. ParameterList];
 
         if (TryParseMethodName(MethodName, out string Identifier, out int MethodGenericParameterCount) &&
-            IsValidParameterList(ParameterList, declaringTypeGenericParameterCount, MethodGenericParameterCount) &&
-            (!IsStaticConstructorName(Identifier) || ParameterList.Count == 0) &&
+            IsValidParameterList(Parameters.AsSpan(), declaringTypeGenericParameterCount, MethodGenericParameterCount) &&
+            IsValidStaticConstructorParameterList(Identifier, Parameters.AsSpan()) &&
             IsValidReturnType(Identifier, HasReturnType, ReturnType, declaringTypeGenericParameterCount, MethodGenericParameterCount))
         {
-            parts = (Identifier, MethodGenericParameterCount, ParameterList, ReturnType);
+            parts = (Identifier, MethodGenericParameterCount, Parameters, ReturnType);
             return true;
         }
 
@@ -119,13 +146,18 @@ public static partial class StringFormatHelper
         methodGenericParameterCount = 0;
 
         bool IsCountValid = !IsGeneric || TryParseNumber(methodName[(BacktickIndex + DoubleBacktick.Length)..], minimum: 1, out methodGenericParameterCount);
-        bool IsIdentifierValid = IsAnyConstructorName(identifier) ? methodGenericParameterCount == 0 : IsValidMethodIdentifier(identifier);
 
-        return IsCountValid && IsIdentifierValid;
+        return IsCountValid && IsValidMethodName(identifier, methodGenericParameterCount);
     }
+
+    private static bool IsValidMethodName(string identifier, int methodGenericParameterCount)
+        => IsAnyConstructorName(identifier) ? methodGenericParameterCount == 0 : IsValidMethodIdentifier(identifier);
 
     private static bool IsValidMethodIdentifier(string identifier)
         => IdentifierHelper.IsValidIdentifier(identifier) || TryParseExplicitImplementationName(identifier, out _);
+
+    private static bool IsValidStaticConstructorParameterList(string identifier, ReadOnlySpan<string> parameters)
+        => !IsStaticConstructorName(identifier) || parameters.Length == 0;
 
     private static void ThrowIfInvalidMethodIdentifier(string identifier, int methodGenericParameterCount)
     {

@@ -2,6 +2,7 @@ namespace CSharpV.Models;
 
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 
 /// <content>
 /// Contains the methods for type names.
@@ -12,29 +13,47 @@ public static partial class StringFormatHelper
     /// Returns a type name built from type segments, from the outermost containing type to the type itself.
     /// </summary>
     /// <param name="segments">The type segments.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="segments"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="segments"/> is empty, contains a <see langword="null"/> element, an element whose identifier is not a valid identifier or whose number of type parameters is negative, has more than one element and a first element with no type parameters, or the total number of type parameters exceeds <see cref="int.MaxValue"/>.</exception>
-    public static string ToTypeName(IEnumerable<TypeSegment> segments)
+    /// <precondition exception="ArgumentException" condition="StringFormatHelper.AreValidTypeSegments(segments)"><paramref name="segments"/> is empty, contains a <see langword="null"/> element, an element whose identifier is not a valid identifier or whose number of type parameters is negative, has more than one element and a first element with no type parameters, or the total number of type parameters exceeds <see cref="int.MaxValue"/>.</precondition>
+    public static string ToTypeName(params ReadOnlySpan<TypeSegment> segments)
     {
-        ArgumentNullException.ThrowIfNull(segments);
-
-        List<TypeSegment> SegmentList = [.. segments];
-
-        if (SegmentList.Count == 0)
+        if (segments.Length == 0)
             throw new ArgumentException("A type name contains at least one type segment.", nameof(segments));
 
         List<string> SegmentTextList = [];
         long TotalGenericParameterCount = 0;
 
-        foreach (TypeSegment Segment in SegmentList)
+        foreach (TypeSegment Segment in segments)
         {
             SegmentTextList.Add(ToTypeSegment(Segment, nameof(segments)));
             TotalGenericParameterCount += Segment.GenericParameterCount;
         }
 
-        ThrowIfInvalidSegmentCounts(SegmentList, TotalGenericParameterCount, nameof(segments));
+        ThrowIfInvalidSegmentCounts(segments, TotalGenericParameterCount, nameof(segments));
 
         return string.Join(Separator, SegmentTextList);
+    }
+
+    /// <summary>
+    /// Checks whether type segments are valid for <see cref="ToTypeName(ReadOnlySpan{TypeSegment})"/>.
+    /// </summary>
+    /// <param name="segments">The type segments.</param>
+    /// <returns><see langword="true"/> if <paramref name="segments"/> is not empty, contains no <see langword="null"/> element, only elements whose identifier is a valid identifier and whose number of type parameters is not negative, has a first element with type parameters if it has more than one element, and a total number of type parameters that does not exceed <see cref="int.MaxValue"/>; otherwise, <see langword="false"/>.</returns>
+    public static bool AreValidTypeSegments(ReadOnlySpan<TypeSegment> segments)
+    {
+        if (segments.Length == 0)
+            return false;
+
+        long TotalGenericParameterCount = 0;
+
+        foreach (TypeSegment Segment in segments)
+        {
+            if (!IsValidTypeSegment(Segment))
+                return false;
+
+            TotalGenericParameterCount += Segment.GenericParameterCount;
+        }
+
+        return AreValidSegmentCounts(segments, TotalGenericParameterCount);
     }
 
     /// <summary>
@@ -44,7 +63,7 @@ public static partial class StringFormatHelper
     /// <param name="parts">The type segments and the total number of type parameters upon return.</param>
     /// <returns><see langword="true"/> if <paramref name="typeName"/> is valid; otherwise, <see langword="false"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="typeName"/> is <see langword="null"/>.</exception>
-    public static bool TryParseTypeName(string typeName, out (IEnumerable<TypeSegment> Segments, int GenericParameterCount) parts)
+    public static bool TryParseTypeName(string typeName, out (ImmutableArray<TypeSegment> Segments, int GenericParameterCount) parts)
     {
         ArgumentNullException.ThrowIfNull(typeName);
 
@@ -63,13 +82,15 @@ public static partial class StringFormatHelper
             TotalGenericParameterCount += Segment.GenericParameterCount;
         }
 
-        if ((SegmentList.Count > 1 && SegmentList[0].GenericParameterCount == 0) || TotalGenericParameterCount > int.MaxValue)
+        ImmutableArray<TypeSegment> Segments = [.. SegmentList];
+
+        if (!AreValidSegmentCounts(Segments.AsSpan(), TotalGenericParameterCount))
         {
             parts = ([], 0);
             return false;
         }
 
-        parts = (SegmentList, (int)TotalGenericParameterCount);
+        parts = (Segments, (int)TotalGenericParameterCount);
         return true;
     }
 
@@ -87,9 +108,21 @@ public static partial class StringFormatHelper
         };
     }
 
-    private static void ThrowIfInvalidSegmentCounts(List<TypeSegment> segmentList, long totalGenericParameterCount, string parameterName)
+    private static bool IsValidTypeSegment(TypeSegment segment)
+        => segment is not null &&
+           segment.Identifier is not null &&
+           IdentifierHelper.IsValidIdentifier(segment.Identifier) &&
+           segment.GenericParameterCount >= 0;
+
+    private static bool IsValidFirstTypeSegment(ReadOnlySpan<TypeSegment> segments)
+        => segments.Length == 1 || segments[0].GenericParameterCount > 0;
+
+    private static bool AreValidSegmentCounts(ReadOnlySpan<TypeSegment> segments, long totalGenericParameterCount)
+        => IsValidFirstTypeSegment(segments) && totalGenericParameterCount <= int.MaxValue;
+
+    private static void ThrowIfInvalidSegmentCounts(ReadOnlySpan<TypeSegment> segments, long totalGenericParameterCount, string parameterName)
     {
-        if (segmentList.Count > 1 && segmentList[0].GenericParameterCount == 0)
+        if (!IsValidFirstTypeSegment(segments))
             throw new ArgumentException("A type name with several type segments starts with a type segment that declares type parameters.", parameterName);
 
         if (totalGenericParameterCount > int.MaxValue)

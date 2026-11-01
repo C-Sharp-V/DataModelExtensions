@@ -1,7 +1,7 @@
 namespace CSharpV.Models;
 
 using System;
-using System.Collections.Generic;
+using System.Collections.Immutable;
 
 /// <content>
 /// Contains the methods for full method signatures.
@@ -36,7 +36,7 @@ public static partial class StringFormatHelper
 
         if (!TrySplitMethodSignature(fullMethodSignature, out string FullTypeName, out string MethodSignature) ||
             !TrySplitNamespace(FullTypeName, Backtick, out string Namespace, out string TypeName) ||
-            !TryParseTypeName(TypeName, out (IEnumerable<TypeSegment> Segments, int GenericParameterCount) TypeNameParts) ||
+            !TryParseTypeName(TypeName, out (ImmutableArray<TypeSegment> Segments, int GenericParameterCount) TypeNameParts) ||
             !TryParseMethodSignature(MethodSignature, TypeNameParts.GenericParameterCount, out _))
         {
             fullMethodName = FullMethodName.Empty;

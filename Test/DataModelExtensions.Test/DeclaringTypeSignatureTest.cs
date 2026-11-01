@@ -1,7 +1,7 @@
 namespace CSharpV.Models.Test;
 
 using System;
-using System.Collections.Generic;
+using System.Collections.Immutable;
 using NUnit.Framework;
 
 [TestFixture]
@@ -36,13 +36,18 @@ internal class DeclaringTypeSignatureTest
     }
 
     [Test]
-    public void TestToNullSegments()
+    public void TestToDefaultSegments()
     {
-        IEnumerable<TypeSegment> NullSegments = Sample.CreateNull<IEnumerable<TypeSegment>>();
-
-        Assert.That(() => StringFormatHelper.ToDeclaringTypeSignature(Sample.Namespace, NullSegments),
-                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("segments"));
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(() => StringFormatHelper.ToDeclaringTypeSignature(Sample.Namespace, default),
+                    Throws.ArgumentException.With.Message.EqualTo("A type name contains at least one type segment. (Parameter 'segments')"));
+        Assert.That(() => StringFormatHelper.ToDeclaringTypeSignature(Sample.Namespace, default(ImmutableArray<TypeSegment>).AsSpan()),
+                    Throws.ArgumentException.With.Message.EqualTo("A type name contains at least one type segment. (Parameter 'segments')"));
     }
+
+    [Test]
+    public void TestToSeparateArguments()
+        => Assert.That(StringFormatHelper.ToDeclaringTypeSignature("Ns", new TypeSegment("Outer", 1), new TypeSegment("Inner", 1)), Is.EqualTo("Ns.Outer`1.Inner`1"));
 
     [TestCase("1x")]
     [TestCase("a.b")]
@@ -92,7 +97,7 @@ internal class DeclaringTypeSignatureTest
     [TestCase("Ns.Outer`2.Plain.Inner`3", "Ns", new[] { "Outer", "Plain", "Inner" }, new[] { 2, 0, 3 }, 5)]
     public void TestTryParse(string declaringTypeSignature, string namespaceQualifiedName, string[] identifiers, int[] genericParameterCounts, int totalGenericParameterCount)
     {
-        bool IsValid = StringFormatHelper.TryParseDeclaringTypeSignature(declaringTypeSignature, out (string NamespaceQualifiedName, IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts);
+        bool IsValid = StringFormatHelper.TryParseDeclaringTypeSignature(declaringTypeSignature, out (string NamespaceQualifiedName, ImmutableArray<TypeSegment> Segments, int GenericParameterCount) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.True);
@@ -133,7 +138,7 @@ internal class DeclaringTypeSignatureTest
     [TestCase("Ns.Outer`2147483647.Inner`1")]
     public void TestTryParseInvalid(string declaringTypeSignature)
     {
-        bool IsValid = StringFormatHelper.TryParseDeclaringTypeSignature(declaringTypeSignature, out (string NamespaceQualifiedName, IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts);
+        bool IsValid = StringFormatHelper.TryParseDeclaringTypeSignature(declaringTypeSignature, out (string NamespaceQualifiedName, ImmutableArray<TypeSegment> Segments, int GenericParameterCount) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.False);
@@ -145,7 +150,7 @@ internal class DeclaringTypeSignatureTest
     [Test]
     public void TestTryParseEmpty()
     {
-        bool IsValid = StringFormatHelper.TryParseDeclaringTypeSignature(string.Empty, out (string NamespaceQualifiedName, IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts);
+        bool IsValid = StringFormatHelper.TryParseDeclaringTypeSignature(string.Empty, out (string NamespaceQualifiedName, ImmutableArray<TypeSegment> Segments, int GenericParameterCount) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.False);
@@ -172,10 +177,10 @@ internal class DeclaringTypeSignatureTest
     [TestCase("Ns.NonGenericOuter.Outer`1.Plain")]
     public void TestParseThenBuild(string declaringTypeSignature)
     {
-        bool IsValid = StringFormatHelper.TryParseDeclaringTypeSignature(declaringTypeSignature, out (string NamespaceQualifiedName, IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts);
+        bool IsValid = StringFormatHelper.TryParseDeclaringTypeSignature(declaringTypeSignature, out (string NamespaceQualifiedName, ImmutableArray<TypeSegment> Segments, int GenericParameterCount) Parts);
         Assert.That(IsValid, Is.True);
 
-        string Result = StringFormatHelper.ToDeclaringTypeSignature(Parts.NamespaceQualifiedName, Parts.Segments);
+        string Result = StringFormatHelper.ToDeclaringTypeSignature(Parts.NamespaceQualifiedName, Parts.Segments.AsSpan());
 
         Assert.That(Result, Is.EqualTo(declaringTypeSignature));
     }
@@ -189,7 +194,7 @@ internal class DeclaringTypeSignatureTest
         TypeSegment[] Segments = Sample.CreateSegments(identifiers, genericParameterCounts);
         string DeclaringTypeSignature = StringFormatHelper.ToDeclaringTypeSignature(namespaceQualifiedName, Segments);
 
-        bool IsValid = StringFormatHelper.TryParseDeclaringTypeSignature(DeclaringTypeSignature, out (string NamespaceQualifiedName, IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts);
+        bool IsValid = StringFormatHelper.TryParseDeclaringTypeSignature(DeclaringTypeSignature, out (string NamespaceQualifiedName, ImmutableArray<TypeSegment> Segments, int GenericParameterCount) Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.True);

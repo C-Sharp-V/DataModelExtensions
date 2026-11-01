@@ -38,7 +38,7 @@ public static partial class StringFormatHelper
         string Head = HasIndex(MarkerIndex) ? text[..MarkerIndex] : text;
         int SeparatorIndex = Head.LastIndexOf(Separator);
 
-        if (HasIndex(SeparatorIndex) && TryParseNamespaceQualifiedName(text[..SeparatorIndex], out _))
+        if (HasIndex(SeparatorIndex) && IsValidNamespaceQualifiedName(text[..SeparatorIndex]))
         {
             namespaceQualifiedName = text[..SeparatorIndex];
             name = text[(SeparatorIndex + 1)..];
@@ -105,12 +105,27 @@ public static partial class StringFormatHelper
         return ItemList;
     }
 
-    private static bool IsValidParameterList(List<string> parameterList, int declaringTypeGenericParameterCount, int methodGenericParameterCount)
-        => parameterList.TrueForAll(p => TryParseParameter(p, declaringTypeGenericParameterCount, methodGenericParameterCount, out _));
-
-    private static void ThrowIfContainsNull(List<string> itemList, string parameterName)
+    private static bool IsValidParameterList(ReadOnlySpan<string> parameters, int declaringTypeGenericParameterCount, int methodGenericParameterCount)
     {
-        if (itemList.Exists(p => p is null))
+        foreach (string Parameter in parameters)
+            if (Parameter is null || !TryParseParameter(Parameter, declaringTypeGenericParameterCount, methodGenericParameterCount, out _))
+                return false;
+
+        return true;
+    }
+
+    private static bool ContainsNull(ReadOnlySpan<string> items)
+    {
+        foreach (string Item in items)
+            if (Item is null)
+                return true;
+
+        return false;
+    }
+
+    private static void ThrowIfContainsNull(ReadOnlySpan<string> items, string parameterName)
+    {
+        if (ContainsNull(items))
             throw new ArgumentException("The collection contains a null element.", parameterName);
     }
 
@@ -122,17 +137,17 @@ public static partial class StringFormatHelper
 
     private static void ThrowIfInvalidNamespace(string namespaceQualifiedName, [CallerArgumentExpression(nameof(namespaceQualifiedName))] string? parameterName = null)
     {
-        if (!TryParseNamespaceQualifiedName(namespaceQualifiedName, out _))
+        if (!IsValidNamespaceQualifiedName(namespaceQualifiedName))
             throw new ArgumentException($"'{namespaceQualifiedName}' is not a valid namespace qualified name.", parameterName);
     }
 
-    private static void ThrowIfInvalidParameterList(List<string> parameterList,
+    private static void ThrowIfInvalidParameterList(ReadOnlySpan<string> parameters,
                                                     int declaringTypeGenericParameterCount,
                                                     int methodGenericParameterCount,
                                                     string parameterName)
     {
-        if (!IsValidParameterList(parameterList, declaringTypeGenericParameterCount, methodGenericParameterCount))
-            throw new ArgumentException($"'{string.Join(ListSeparator, parameterList)}' contains an invalid parameter.", parameterName);
+        if (!IsValidParameterList(parameters, declaringTypeGenericParameterCount, methodGenericParameterCount))
+            throw new ArgumentException($"'{string.Join(ListSeparator, parameters.ToArray())}' contains an invalid parameter.", parameterName);
     }
 
     // Stryker disable once Equality : an index of zero leaves an empty string, which is rejected later.

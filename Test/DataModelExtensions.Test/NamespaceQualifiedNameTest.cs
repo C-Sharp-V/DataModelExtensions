@@ -1,7 +1,7 @@
 namespace CSharpV.Models.Test;
 
 using System;
-using System.Collections.Generic;
+using System.Collections.Immutable;
 using NUnit.Framework;
 
 [TestFixture]
@@ -39,13 +39,18 @@ internal class NamespaceQualifiedNameTest
                        Throws.ArgumentException.With.Message.EqualTo("A namespace qualified name contains at least one identifier. (Parameter 'parts')"));
 
     [Test]
-    public void TestToNullCollection()
+    public void TestToDefaultCollection()
     {
-        IEnumerable<string> NullCollection = Sample.CreateNull<IEnumerable<string>>();
-
-        Assert.That(() => StringFormatHelper.ToNamespaceQualifiedName(NullCollection),
-                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("parts"));
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(() => StringFormatHelper.ToNamespaceQualifiedName(default),
+                    Throws.ArgumentException.With.Message.EqualTo("A namespace qualified name contains at least one identifier. (Parameter 'parts')"));
+        Assert.That(() => StringFormatHelper.ToNamespaceQualifiedName(default(ImmutableArray<string>).AsSpan()),
+                    Throws.ArgumentException.With.Message.EqualTo("A namespace qualified name contains at least one identifier. (Parameter 'parts')"));
     }
+
+    [Test]
+    public void TestToSeparateArguments()
+        => Assert.That(StringFormatHelper.ToNamespaceQualifiedName("System", "Collections", "Generic"), Is.EqualTo("System.Collections.Generic"));
 
     [TestCase("1x")]
     [TestCase("a.b")]
@@ -53,11 +58,11 @@ internal class NamespaceQualifiedNameTest
     [TestCase("@class")]
     [TestCase("List`1")]
     public void TestToInvalidIdentifier(string identifier)
-        => Assert.That(() => StringFormatHelper.ToNamespaceQualifiedName(["System", identifier]), Throws.TypeOf<ArgumentException>());
+        => Assert.That(() => StringFormatHelper.ToNamespaceQualifiedName(["System", identifier]), Throws.ArgumentException.With.Message.EqualTo($"'{identifier}' is not a valid identifier. (Parameter 'parts')"));
 
     [Test]
     public void TestToEmptyIdentifier()
-        => Assert.That(() => StringFormatHelper.ToNamespaceQualifiedName(["System", string.Empty]), Throws.TypeOf<ArgumentException>());
+        => Assert.That(() => StringFormatHelper.ToNamespaceQualifiedName(["System", string.Empty]), Throws.ArgumentException.With.Message.EqualTo("'' is not a valid identifier. (Parameter 'parts')"));
 
     [Test]
     public void TestToNullIdentifier()
@@ -74,7 +79,7 @@ internal class NamespaceQualifiedNameTest
         const string Identifier = "System";
         string[] Expected = [Identifier];
 
-        bool IsValid = StringFormatHelper.TryParseNamespaceQualifiedName(Identifier, out IEnumerable<string> Parts);
+        bool IsValid = StringFormatHelper.TryParseNamespaceQualifiedName(Identifier, out ImmutableArray<string> Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.True);
@@ -86,7 +91,7 @@ internal class NamespaceQualifiedNameTest
     {
         string[] Expected = ["System", "Collections", "Generic"];
 
-        bool IsValid = StringFormatHelper.TryParseNamespaceQualifiedName("System.Collections.Generic", out IEnumerable<string> Parts);
+        bool IsValid = StringFormatHelper.TryParseNamespaceQualifiedName("System.Collections.Generic", out ImmutableArray<string> Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.True);
@@ -109,7 +114,7 @@ internal class NamespaceQualifiedNameTest
     [TestCase("System.Parse(System.String)")]
     public void TestTryParseInvalid(string namespaceQualifiedName)
     {
-        bool IsValid = StringFormatHelper.TryParseNamespaceQualifiedName(namespaceQualifiedName, out IEnumerable<string> Parts);
+        bool IsValid = StringFormatHelper.TryParseNamespaceQualifiedName(namespaceQualifiedName, out ImmutableArray<string> Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.False);
@@ -119,7 +124,7 @@ internal class NamespaceQualifiedNameTest
     [Test]
     public void TestTryParseEmpty()
     {
-        bool IsValid = StringFormatHelper.TryParseNamespaceQualifiedName(string.Empty, out IEnumerable<string> Parts);
+        bool IsValid = StringFormatHelper.TryParseNamespaceQualifiedName(string.Empty, out ImmutableArray<string> Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.False);
@@ -141,10 +146,10 @@ internal class NamespaceQualifiedNameTest
     [TestCase("_a1._b2")]
     public void TestParseThenBuild(string namespaceQualifiedName)
     {
-        bool IsValid = StringFormatHelper.TryParseNamespaceQualifiedName(namespaceQualifiedName, out IEnumerable<string> Parts);
+        bool IsValid = StringFormatHelper.TryParseNamespaceQualifiedName(namespaceQualifiedName, out ImmutableArray<string> Parts);
         Assert.That(IsValid, Is.True);
 
-        string Result = StringFormatHelper.ToNamespaceQualifiedName(Parts);
+        string Result = StringFormatHelper.ToNamespaceQualifiedName(Parts.AsSpan());
 
         Assert.That(Result, Is.EqualTo(namespaceQualifiedName));
     }
@@ -155,10 +160,38 @@ internal class NamespaceQualifiedNameTest
         string[] Identifiers = ["System", "Collections", "Generic"];
         string NamespaceQualifiedName = StringFormatHelper.ToNamespaceQualifiedName(Identifiers);
 
-        bool IsValid = StringFormatHelper.TryParseNamespaceQualifiedName(NamespaceQualifiedName, out IEnumerable<string> Parts);
+        bool IsValid = StringFormatHelper.TryParseNamespaceQualifiedName(NamespaceQualifiedName, out ImmutableArray<string> Parts);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.True);
         Assert.That(Parts, Is.EqualTo(Identifiers));
+    }
+
+    [TestCase("System")]
+    [TestCase("System.Collections.Generic")]
+    [TestCase("class.event")]
+    public void TestIsValidNamespaceQualifiedName(string namespaceQualifiedName)
+        => Assert.That(StringFormatHelper.IsValidNamespaceQualifiedName(namespaceQualifiedName), Is.True);
+
+    [TestCase("not valid")]
+    [TestCase("System.")]
+    [TestCase(".System")]
+    [TestCase("System.List`1")]
+    [TestCase("System..Text")]
+    [TestCase("System.@class")]
+    public void TestIsValidNamespaceQualifiedNameInvalid(string namespaceQualifiedName)
+        => Assert.That(StringFormatHelper.IsValidNamespaceQualifiedName(namespaceQualifiedName), Is.False);
+
+    [Test]
+    public void TestIsValidNamespaceQualifiedNameEmpty()
+        => Assert.That(StringFormatHelper.IsValidNamespaceQualifiedName(string.Empty), Is.False);
+
+    [Test]
+    public void TestIsValidNamespaceQualifiedNameNull()
+    {
+        string NullNamespaceQualifiedName = Sample.CreateNull<string>();
+
+        Assert.That(() => StringFormatHelper.IsValidNamespaceQualifiedName(NullNamespaceQualifiedName),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("namespaceQualifiedName"));
     }
 }

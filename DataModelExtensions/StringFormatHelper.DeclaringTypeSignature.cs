@@ -1,7 +1,7 @@
 namespace CSharpV.Models;
 
 using System;
-using System.Collections.Generic;
+using System.Collections.Immutable;
 
 /// <content>
 /// Contains the methods for declaring type signatures.
@@ -13,9 +13,9 @@ public static partial class StringFormatHelper
     /// </summary>
     /// <param name="namespaceQualifiedName">The namespace qualified name.</param>
     /// <param name="segments">The type segments.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="namespaceQualifiedName"/> or <paramref name="segments"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="namespaceQualifiedName"/> is not a valid namespace qualified name, or <paramref name="segments"/> is not valid for <see cref="ToTypeName(IEnumerable{TypeSegment})"/>.</exception>
-    public static string ToDeclaringTypeSignature(string namespaceQualifiedName, IEnumerable<TypeSegment> segments)
+    /// <exception cref="ArgumentNullException"><paramref name="namespaceQualifiedName"/> is <see langword="null"/>.</exception>
+    /// <precondition exception="ArgumentException" condition="StringFormatHelper.IsValidNamespaceQualifiedName(namespaceQualifiedName) &amp;&amp; StringFormatHelper.AreValidTypeSegments(segments)"><paramref name="namespaceQualifiedName"/> is not a valid namespace qualified name, or <paramref name="segments"/> is not valid for <see cref="ToTypeName(ReadOnlySpan{TypeSegment})"/>.</precondition>
+    public static string ToDeclaringTypeSignature(string namespaceQualifiedName, params ReadOnlySpan<TypeSegment> segments)
     {
         ThrowIfInvalidNamespace(namespaceQualifiedName);
 
@@ -30,7 +30,7 @@ public static partial class StringFormatHelper
     /// <returns><see langword="true"/> if <paramref name="declaringTypeSignature"/> is valid; otherwise, <see langword="false"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="declaringTypeSignature"/> is <see langword="null"/>.</exception>
     public static bool TryParseDeclaringTypeSignature(string declaringTypeSignature,
-                                                      out (string NamespaceQualifiedName, IEnumerable<TypeSegment> Segments, int GenericParameterCount) parts)
+                                                      out (string NamespaceQualifiedName, ImmutableArray<TypeSegment> Segments, int GenericParameterCount) parts)
     {
         ArgumentNullException.ThrowIfNull(declaringTypeSignature);
 
@@ -40,7 +40,7 @@ public static partial class StringFormatHelper
             return false;
         }
 
-        if (!TryParseTypeName(TypeName, out (IEnumerable<TypeSegment> Segments, int GenericParameterCount) TypeNameParts))
+        if (!TryParseTypeName(TypeName, out (ImmutableArray<TypeSegment> Segments, int GenericParameterCount) TypeNameParts))
         {
             parts = (string.Empty, [], 0);
             return false;
