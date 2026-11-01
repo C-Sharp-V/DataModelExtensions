@@ -14,7 +14,7 @@ public static partial class StringFormatHelper
     /// <param name="namespaceQualifiedName">The namespace qualified name.</param>
     /// <param name="segments">The type segments.</param>
     /// <exception cref="ArgumentNullException"><paramref name="namespaceQualifiedName"/> is <see langword="null"/>.</exception>
-    /// <precondition exception="ArgumentException" condition="StringFormatHelper.IsValidNamespaceQualifiedName(namespaceQualifiedName) &amp;&amp; StringFormatHelper.AreValidTypeSegments(segments)"><paramref name="namespaceQualifiedName"/> is not a valid namespace qualified name, or <paramref name="segments"/> is not valid for <see cref="ToTypeName(ReadOnlySpan{TypeSegment})"/>.</precondition>
+    /// <precondition cref="ArgumentException" condition="StringFormatHelper.IsValidNamespaceQualifiedName(namespaceQualifiedName) &amp;&amp; StringFormatHelper.AreValidTypeSegments(segments)"><paramref name="namespaceQualifiedName"/> is not a valid namespace qualified name, or <paramref name="segments"/> is not valid for <see cref="ToTypeName(ReadOnlySpan{TypeSegment})"/>.</precondition>
     public static string ToDeclaringTypeSignature(string namespaceQualifiedName, params ReadOnlySpan<TypeSegment> segments)
     {
         ThrowIfInvalidNamespace(namespaceQualifiedName);

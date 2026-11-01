@@ -12,7 +12,7 @@ public static partial class StringFormatHelper
     /// Returns a namespace qualified name built from identifiers.
     /// </summary>
     /// <param name="parts">The identifiers.</param>
-    /// <precondition exception="ArgumentException" condition="parts.Length > 0 &amp;&amp; IdentifierHelper.AreValidIdentifiers(parts)"><paramref name="parts"/> is empty, contains a <see langword="null"/> element, or contains a string that is not a valid identifier.</precondition>
+    /// <precondition cref="ArgumentException" condition="parts.Length > 0 &amp;&amp; IdentifierHelper.AreValidIdentifiers(parts)"><paramref name="parts"/> is empty, contains a <see langword="null"/> element, or contains a string that is not a valid identifier.</precondition>
     public static string ToNamespaceQualifiedName(params ReadOnlySpan<string> parts)
     {
         if (parts.Length == 0)

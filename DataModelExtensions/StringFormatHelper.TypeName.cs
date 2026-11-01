@@ -13,7 +13,7 @@ public static partial class StringFormatHelper
     /// Returns a type name built from type segments, from the outermost containing type to the type itself.
     /// </summary>
     /// <param name="segments">The type segments.</param>
-    /// <precondition exception="ArgumentException" condition="StringFormatHelper.AreValidTypeSegments(segments)"><paramref name="segments"/> is empty, contains a <see langword="null"/> element, an element whose identifier is not a valid identifier or whose number of type parameters is negative, has more than one element and a first element with no type parameters, or the total number of type parameters exceeds <see cref="int.MaxValue"/>.</precondition>
+    /// <precondition cref="ArgumentException" condition="StringFormatHelper.AreValidTypeSegments(segments)"><paramref name="segments"/> is empty, contains a <see langword="null"/> element, an element whose identifier is not a valid identifier or whose number of type parameters is negative, has more than one element and a first element with no type parameters, or the total number of type parameters exceeds <see cref="int.MaxValue"/>.</precondition>
     public static string ToTypeName(params ReadOnlySpan<TypeSegment> segments)
     {
         if (segments.Length == 0)

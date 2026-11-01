@@ -223,7 +223,7 @@ Where a span is not allowed, in a tuple, in an `out` parameter or in a record, a
 
 Each method whose `ArgumentException` depends on the values of its arguments has a public predicate, which returns `false` for those values instead of throwing, so that the exception can be written as a precondition. For arguments that cause no other exception, the method throws `ArgumentException` if and only if the condition given in its section is `false`. The documentation of the method declares this condition in a `<precondition>` tag, which replaces the `<exception>` tag of `ArgumentException`:
 
-`<precondition exception="ArgumentException" condition="StringFormatHelper.AreValidTypeSegments(segments)">...</precondition>`
+`<precondition cref="ArgumentException" condition="StringFormatHelper.AreValidTypeSegments(segments)">...</precondition>`
 
 The predicates follow these rules:
 + A `null` argument of type `String` makes the predicate throw `ArgumentNullException`, as for `IsValidIdentifier` and `IsValidInterfaceName`.
