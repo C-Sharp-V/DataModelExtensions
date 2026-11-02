@@ -13,6 +13,7 @@ public static partial class StringFormatHelper
     /// </summary>
     /// <param name="parts">The identifiers.</param>
     /// <precondition cref="ArgumentException" condition="parts.Length > 0 &amp;&amp; IdentifierHelper.AreValidIdentifiers(parts)"><paramref name="parts"/> is empty, contains a <see langword="null"/> element, or contains a string that is not a valid identifier.</precondition>
+    /// <nothrow/>
     public static string ToNamespaceQualifiedName(params ReadOnlySpan<string> parts)
     {
         if (parts.Length == 0)

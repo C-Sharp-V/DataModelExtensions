@@ -14,6 +14,7 @@ public static partial class StringFormatHelper
     /// </summary>
     /// <param name="segments">The type segments.</param>
     /// <precondition cref="ArgumentException" condition="StringFormatHelper.AreValidTypeSegments(segments)"><paramref name="segments"/> is empty, contains a <see langword="null"/> element, an element whose identifier is not a valid identifier or whose number of type parameters is negative, has more than one element and a first element with no type parameters, or the total number of type parameters exceeds <see cref="int.MaxValue"/>.</precondition>
+    /// <nothrow/>
     public static string ToTypeName(params ReadOnlySpan<TypeSegment> segments)
     {
         if (segments.Length == 0)
@@ -38,6 +39,7 @@ public static partial class StringFormatHelper
     /// </summary>
     /// <param name="segments">The type segments.</param>
     /// <returns><see langword="true"/> if <paramref name="segments"/> is not empty, contains no <see langword="null"/> element, only elements whose identifier is a valid identifier and whose number of type parameters is not negative, has a first element with type parameters if it has more than one element, and a total number of type parameters that does not exceed <see cref="int.MaxValue"/>; otherwise, <see langword="false"/>.</returns>
+    /// <nothrow/>
     public static bool AreValidTypeSegments(ReadOnlySpan<TypeSegment> segments)
     {
         if (segments.Length == 0)

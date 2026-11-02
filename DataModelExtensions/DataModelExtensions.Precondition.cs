@@ -29,6 +29,7 @@ public static partial class DataModelExtensions
         /// <summary>
         /// Gets a value indicating whether the <see cref="Precondition.Source"/> member is valid.
         /// </summary>
+        /// <nothrow/>
         public bool IsSourceValid
             => Enum.IsDefined(precondition.Source);
 

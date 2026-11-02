@@ -32,6 +32,7 @@ public static class IdentifierHelper
     /// </summary>
     /// <param name="identifiers">The strings to check.</param>
     /// <returns><see langword="true"/> if no element of <paramref name="identifiers"/> is <see langword="null"/> and all are valid identifiers, including when the collection is empty; otherwise, <see langword="false"/>.</returns>
+    /// <nothrow/>
     public static bool AreValidIdentifiers(ReadOnlySpan<string> identifiers)
     {
         foreach (string Identifier in identifiers)

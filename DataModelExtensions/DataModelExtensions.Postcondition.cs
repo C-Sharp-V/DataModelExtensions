@@ -23,6 +23,7 @@ public static partial class DataModelExtensions
         /// <summary>
         /// Gets a value indicating whether the <see cref="Postcondition.Source"/> member is valid.
         /// </summary>
+        /// <nothrow/>
         public bool IsSourceValid
             => Enum.IsDefined(postcondition.Source);
 
