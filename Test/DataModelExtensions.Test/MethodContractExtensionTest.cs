@@ -52,7 +52,7 @@ internal class MethodContractExtensionTest
     [TestCase("System", "Int32", "Add(`0)", ExpectedResult = false)]
     public bool TestIsInheritDocValid(string @namespace, string typeName, string signature)
     {
-        MethodContract Instance = Sample.CreateInheritingMethodContract() with { InheritDoc = new FullMethodName(@namespace, typeName, signature) };
+        MethodContract Instance = Sample.CreateInheritingMethodContract() with { InheritDoc = new FullMemberName(@namespace, typeName, signature) };
 
         return Instance.IsInheritDocValid;
     }
@@ -60,10 +60,10 @@ internal class MethodContractExtensionTest
     [Test]
     public void TestIsInheritDocValidEmpty()
     {
-        MethodContract Instance = Sample.CreateInheritingMethodContract() with { InheritDoc = FullMethodName.Empty };
+        MethodContract Instance = Sample.CreateInheritingMethodContract() with { InheritDoc = FullMemberName.Empty };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(FullMethodName.Empty.IsValid, Is.False);
+        Assert.That(FullMemberName.Empty.IsValid, Is.False);
         Assert.That(Instance.IsInheritDocValid, Is.True);
     }
 
@@ -72,7 +72,7 @@ internal class MethodContractExtensionTest
     {
         const string EmptyObject = "{}";
 
-        FullMethodName? Deserialized = JsonSerializer.Deserialize(EmptyObject, DataModelJsonContext.Default.FullMethodName);
+        FullMemberName? Deserialized = JsonSerializer.Deserialize(EmptyObject, DataModelJsonContext.Default.FullMemberName);
 
         Assert.That(Deserialized, Is.Not.Null);
 
@@ -85,10 +85,10 @@ internal class MethodContractExtensionTest
     public void TestIsInheritDocValidPartlyEmpty()
     {
         MethodContract Inheriting = Sample.CreateInheritingMethodContract();
-        MethodContract EmptyNamespace = Inheriting with { InheritDoc = new FullMethodName(string.Empty, Sample.TypeName, Sample.MethodSignature) };
-        MethodContract EmptyTypeName = Inheriting with { InheritDoc = new FullMethodName(Sample.Namespace, string.Empty, Sample.MethodSignature) };
-        MethodContract EmptySignature = Inheriting with { InheritDoc = new FullMethodName(Sample.Namespace, Sample.TypeName, string.Empty) };
-        MethodContract OnlySignature = Inheriting with { InheritDoc = new FullMethodName(string.Empty, string.Empty, Sample.MethodSignature) };
+        MethodContract EmptyNamespace = Inheriting with { InheritDoc = new FullMemberName(string.Empty, Sample.TypeName, Sample.MethodSignature) };
+        MethodContract EmptyTypeName = Inheriting with { InheritDoc = new FullMemberName(Sample.Namespace, string.Empty, Sample.MethodSignature) };
+        MethodContract EmptySignature = Inheriting with { InheritDoc = new FullMemberName(Sample.Namespace, Sample.TypeName, string.Empty) };
+        MethodContract OnlySignature = Inheriting with { InheritDoc = new FullMemberName(string.Empty, string.Empty, Sample.MethodSignature) };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(EmptyNamespace.IsInheritDocValid, Is.False);
@@ -98,45 +98,16 @@ internal class MethodContractExtensionTest
     }
 
     [Test]
-    public void TestIsPreconditionsValid()
+    public void TestIsContractValid()
     {
-        MethodContract Empty = Sample.CreateMethodContract() with { Preconditions = [] };
-        MethodContract Valid = Sample.CreateMethodContract() with { Preconditions = [Sample.CreatePrecondition(), Sample.CreatePrecondition("index >= 0")] };
-        MethodContract EmptyCondition = Sample.CreateMethodContract() with { Preconditions = [Sample.CreatePrecondition(), Sample.CreatePrecondition(string.Empty)] };
-        Precondition InvalidExceptionPrecondition = Sample.CreatePrecondition() with { Exception = Sample.CreateFullTypeName(Sample.Invalid) };
-        MethodContract InvalidException = Sample.CreateMethodContract() with { Preconditions = [InvalidExceptionPrecondition, Sample.CreatePrecondition()] };
+        MethodContract Valid = Sample.CreateMethodContract();
+        MethodContract Empty = Sample.CreateMethodContract() with { Contract = MemberContract.Empty };
+        MethodContract Invalid = Sample.CreateMethodContract() with { Contract = Sample.CreateMemberContract() with { NoThrow = true } };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Empty.IsPreconditionsValid, Is.True);
-        Assert.That(Valid.IsPreconditionsValid, Is.True);
-        Assert.That(EmptyCondition.IsPreconditionsValid, Is.False);
-        Assert.That(InvalidException.IsPreconditionsValid, Is.False);
-    }
-
-    [Test]
-    public void TestIsPostconditionsValid()
-    {
-        MethodContract Empty = Sample.CreateMethodContract() with { Postconditions = [] };
-        MethodContract Valid = Sample.CreateMethodContract() with { Postconditions = [Sample.CreatePostcondition(), Sample.CreatePostcondition("result < 10")] };
-        MethodContract EmptyCondition = Sample.CreateMethodContract() with { Postconditions = [Sample.CreatePostcondition(), Sample.CreatePostcondition(string.Empty)] };
-
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Empty.IsPostconditionsValid, Is.True);
-        Assert.That(Valid.IsPostconditionsValid, Is.True);
-        Assert.That(EmptyCondition.IsPostconditionsValid, Is.False);
-    }
-
-    [Test]
-    public void TestIsExceptionsValid()
-    {
-        MethodContract Empty = Sample.CreateMethodContract() with { Exceptions = [] };
-        MethodContract Valid = Sample.CreateMethodContract() with { Exceptions = [Sample.CreateFullTypeName(), Sample.CreateFullTypeName("FormatException")] };
-        MethodContract Invalid = Sample.CreateMethodContract() with { Exceptions = [Sample.CreateFullTypeName(), Sample.CreateFullTypeName(Sample.Invalid)] };
-
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Empty.IsExceptionsValid, Is.True);
-        Assert.That(Valid.IsExceptionsValid, Is.True);
-        Assert.That(Invalid.IsExceptionsValid, Is.False);
+        Assert.That(Valid.IsContractValid, Is.True);
+        Assert.That(Empty.IsContractValid, Is.True);
+        Assert.That(Invalid.IsContractValid, Is.False);
     }
 
     [Test]
@@ -144,9 +115,9 @@ internal class MethodContractExtensionTest
         => Assert.That(Sample.CreateMethodContract().IsValid, Is.True);
 
     [Test]
-    public void TestIsValidEmptyCollections()
+    public void TestIsValidEmptyContract()
     {
-        MethodContract Instance = new(Sample.MethodSignature, InheritDoc: null, [], [], [], NoThrow: false);
+        MethodContract Instance = new(Sample.MethodSignature, InheritDoc: null, MemberContract.Empty);
 
         Assert.That(Instance.IsValid, Is.True);
     }
@@ -160,96 +131,54 @@ internal class MethodContractExtensionTest
     }
 
     [Test]
-    public void TestIsValidDuplicates()
-    {
-        MethodContract Instance = Sample.CreateMethodContract() with
-        {
-            Preconditions = [Sample.CreatePrecondition(), Sample.CreatePrecondition()],
-            Postconditions = [Sample.CreatePostcondition(), Sample.CreatePostcondition()],
-            Exceptions = [Sample.CreateFullTypeName(), Sample.CreateFullTypeName()],
-        };
-
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Instance.IsPreconditionsValid, Is.True);
-        Assert.That(Instance.IsPostconditionsValid, Is.True);
-        Assert.That(Instance.IsExceptionsValid, Is.True);
-        Assert.That(Instance.IsValid, Is.True);
-    }
-
-    [Test]
     public void TestIsValidInvalidMember()
     {
         MethodContract InvalidSignature = Sample.CreateMethodContract(Sample.Invalid);
-        MethodContract InvalidPrecondition = Sample.CreateMethodContract() with { Preconditions = [Sample.CreatePrecondition(string.Empty)] };
-        MethodContract InvalidPostcondition = Sample.CreateMethodContract() with { Postconditions = [Sample.CreatePostcondition(string.Empty)] };
-        MethodContract InvalidException = Sample.CreateMethodContract() with { Exceptions = [Sample.CreateFullTypeName(Sample.Invalid)] };
-        MethodContract InvalidInheritDoc = Sample.CreateInheritingMethodContract() with { InheritDoc = Sample.CreateFullMethodName(Sample.Invalid) };
+        MethodContract InvalidContract = Sample.CreateMethodContract() with { Contract = Sample.CreateMemberContract() with { Preconditions = [Sample.CreatePrecondition(string.Empty)] } };
+        MethodContract InvalidInheritDoc = Sample.CreateInheritingMethodContract() with { InheritDoc = Sample.CreateFullMemberName(Sample.Invalid) };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(InvalidSignature.IsValid, Is.False);
-        Assert.That(InvalidPrecondition.IsValid, Is.False);
-        Assert.That(InvalidPostcondition.IsValid, Is.False);
-        Assert.That(InvalidException.IsValid, Is.False);
+        Assert.That(InvalidContract.IsValid, Is.False);
         Assert.That(InvalidInheritDoc.IsValid, Is.False);
-    }
-
-    [Test]
-    public void TestIsValidNoThrow()
-    {
-        MethodContract WithExceptions = Sample.CreateMethodContract() with { NoThrow = true };
-        MethodContract WithoutExceptions = Sample.CreateMethodContract() with { NoThrow = true, Exceptions = [] };
-
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(WithExceptions.IsExceptionsValid, Is.True);
-        Assert.That(WithExceptions.IsValid, Is.False);
-        Assert.That(WithoutExceptions.IsValid, Is.True);
     }
 
     [Test]
     public void TestIsValidInheritDoc()
     {
         MethodContract Inheriting = Sample.CreateInheritingMethodContract();
-        MethodContract WithPreconditions = Inheriting with { Preconditions = [Sample.CreatePrecondition()] };
-        MethodContract WithPostconditions = Inheriting with { Postconditions = [Sample.CreatePostcondition()] };
-        MethodContract WithExceptions = Inheriting with { Exceptions = [Sample.CreateFullTypeName()] };
-        MethodContract WithNoThrow = Inheriting with { NoThrow = true };
+        MethodContract WithContract = Inheriting with { Contract = Sample.CreateMemberContract() };
+        MethodContract WithNoThrow = Inheriting with { Contract = MemberContract.Empty with { NoThrow = true } };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Inheriting.IsValid, Is.True);
-        Assert.That(WithPreconditions.IsPreconditionsValid, Is.True);
-        Assert.That(WithPreconditions.IsValid, Is.False);
-        Assert.That(WithPostconditions.IsPostconditionsValid, Is.True);
-        Assert.That(WithPostconditions.IsValid, Is.False);
-        Assert.That(WithExceptions.IsExceptionsValid, Is.True);
-        Assert.That(WithExceptions.IsValid, Is.False);
+        Assert.That(WithContract.IsContractValid, Is.True);
+        Assert.That(WithContract.IsValid, Is.False);
+        Assert.That(WithNoThrow.IsContractValid, Is.True);
         Assert.That(WithNoThrow.IsValid, Is.False);
+    }
+
+    [Test]
+    public void TestIsValidInheritDocProperty()
+    {
+        MethodContract Instance = Sample.CreateInheritingMethodContract() with { InheritDoc = Sample.CreateFullMemberName(Sample.IndexerSignature) };
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Instance.IsInheritDocValid, Is.True);
+        Assert.That(Instance.IsValid, Is.True);
     }
 
     [Test]
     public void TestIsValidEmptyInheritDoc()
     {
-        MethodContract Inheriting = Sample.CreateInheritingMethodContract() with { InheritDoc = FullMethodName.Empty };
-        MethodContract WithPreconditions = Inheriting with { Preconditions = [Sample.CreatePrecondition()] };
-        MethodContract WithPostconditions = Inheriting with { Postconditions = [Sample.CreatePostcondition()] };
-        MethodContract WithExceptions = Inheriting with { Exceptions = [Sample.CreateFullTypeName()] };
-        MethodContract WithNoThrow = Inheriting with { NoThrow = true };
+        MethodContract Inheriting = Sample.CreateInheritingMethodContract() with { InheritDoc = FullMemberName.Empty };
+        MethodContract WithContract = Inheriting with { Contract = Sample.CreateMemberContract() };
+        MethodContract WithNoThrow = Inheriting with { Contract = MemberContract.Empty with { NoThrow = true } };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Inheriting.IsValid, Is.True);
-        Assert.That(WithPreconditions.IsValid, Is.False);
-        Assert.That(WithPostconditions.IsValid, Is.False);
-        Assert.That(WithExceptions.IsValid, Is.False);
+        Assert.That(WithContract.IsValid, Is.False);
         Assert.That(WithNoThrow.IsValid, Is.False);
-    }
-
-    [Test]
-    public void TestIsValidExceptionAlsoInPreconditions()
-    {
-        FullTypeName SharedException = Sample.CreateFullTypeName();
-        Precondition PreconditionWithException = Sample.CreatePrecondition() with { Exception = SharedException };
-        MethodContract Instance = Sample.CreateMethodContract() with { Preconditions = [PreconditionWithException], Exceptions = [SharedException] };
-
-        Assert.That(Instance.IsValid, Is.True);
     }
 
     [TestCase("Parse(System.String)", 0, ExpectedResult = true)]
@@ -266,18 +195,14 @@ internal class MethodContractExtensionTest
     {
         const int Count = 1;
         MethodContract Valid = Sample.CreateMethodContract(Sample.DeclaringTypeParameterMethodSignature);
-        MethodContract InvalidPrecondition = Valid with { Preconditions = [Sample.CreatePrecondition(string.Empty)] };
-        MethodContract InvalidPostcondition = Valid with { Postconditions = [Sample.CreatePostcondition(string.Empty)] };
-        MethodContract InvalidException = Valid with { Exceptions = [Sample.CreateFullTypeName(Sample.Invalid)] };
-        MethodContract Inconsistent = Valid with { NoThrow = true };
-        MethodContract InheritingInconsistent = Valid with { InheritDoc = Sample.CreateFullMethodName() };
+        MethodContract InvalidContract = Valid with { Contract = Sample.CreateMemberContract() with { NoThrow = true } };
+        MethodContract InvalidInheritDoc = Valid with { InheritDoc = Sample.CreateFullMemberName(Sample.Invalid), Contract = MemberContract.Empty };
+        MethodContract InheritingInconsistent = Valid with { InheritDoc = Sample.CreateFullMemberName() };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Valid.IsValidForDeclaringType(Count), Is.True);
-        Assert.That(InvalidPrecondition.IsValidForDeclaringType(Count), Is.False);
-        Assert.That(InvalidPostcondition.IsValidForDeclaringType(Count), Is.False);
-        Assert.That(InvalidException.IsValidForDeclaringType(Count), Is.False);
-        Assert.That(Inconsistent.IsValidForDeclaringType(Count), Is.False);
+        Assert.That(InvalidContract.IsValidForDeclaringType(Count), Is.False);
+        Assert.That(InvalidInheritDoc.IsValidForDeclaringType(Count), Is.False);
         Assert.That(InheritingInconsistent.IsValidForDeclaringType(Count), Is.False);
     }
 
@@ -285,7 +210,7 @@ internal class MethodContractExtensionTest
     public void TestIsValidForDeclaringTypeNegativeCount()
     {
         MethodContract Valid = Sample.CreateMethodContract();
-        MethodContract Invalid = Valid with { Preconditions = [Sample.CreatePrecondition(string.Empty)] };
+        MethodContract Invalid = Valid with { Contract = Sample.CreateMemberContract() with { NoThrow = true } };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(() => Valid.IsValidForDeclaringType(Sample.NegativeCount), Throws.TypeOf<ArgumentOutOfRangeException>());

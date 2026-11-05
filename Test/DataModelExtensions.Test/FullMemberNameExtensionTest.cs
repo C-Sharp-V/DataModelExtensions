@@ -4,18 +4,18 @@ using System;
 using NUnit.Framework;
 
 [TestFixture]
-internal class FullMethodNameExtensionTest
+internal class FullMemberNameExtensionTest
 {
     [TestCase("System", ExpectedResult = true)]
     [TestCase("System.Collections.Generic", ExpectedResult = true)]
     [TestCase("System.", ExpectedResult = false)]
     [TestCase("not valid", ExpectedResult = false)]
     public bool TestIsNamespaceValid(string @namespace)
-        => new FullMethodName(@namespace, Sample.TypeName, Sample.MethodSignature).IsNamespaceValid;
+        => new FullMemberName(@namespace, Sample.TypeName, Sample.MethodSignature).IsNamespaceValid;
 
     [Test]
     public void TestIsNamespaceValidEmpty()
-        => Assert.That(new FullMethodName(string.Empty, Sample.TypeName, Sample.MethodSignature).IsNamespaceValid, Is.False);
+        => Assert.That(new FullMemberName(string.Empty, Sample.TypeName, Sample.MethodSignature).IsNamespaceValid, Is.False);
 
     [TestCase("Int32", ExpectedResult = true)]
     [TestCase("List`1", ExpectedResult = true)]
@@ -26,11 +26,11 @@ internal class FullMethodNameExtensionTest
     [TestCase("Outer`1.Inner", ExpectedResult = true)]
     [TestCase("Outer.Inner`1", ExpectedResult = false)]
     public bool TestIsTypeNameValid(string typeName)
-        => new FullMethodName(Sample.Namespace, typeName, Sample.MethodSignature).IsTypeNameValid;
+        => new FullMemberName(Sample.Namespace, typeName, Sample.MethodSignature).IsTypeNameValid;
 
     [Test]
     public void TestIsTypeNameValidEmpty()
-        => Assert.That(new FullMethodName(Sample.Namespace, string.Empty, Sample.MethodSignature).IsTypeNameValid, Is.False);
+        => Assert.That(new FullMemberName(Sample.Namespace, string.Empty, Sample.MethodSignature).IsTypeNameValid, Is.False);
 
     [TestCase("Clone", ExpectedResult = true)]
     [TestCase("Parse(System.String)", ExpectedResult = true)]
@@ -43,29 +43,38 @@ internal class FullMethodNameExtensionTest
     [TestCase("not valid", ExpectedResult = false)]
     [TestCase("#cctor", ExpectedResult = true)]
     [TestCase("op_Implicit(Ns.Money)~System.Decimal", ExpectedResult = true)]
-    [TestCase("op_Implicit(Ns.Money)", ExpectedResult = false)]
+    [TestCase("op_Implicit(Ns.Money)", ExpectedResult = true)]
+    [TestCase("op_Implicit", ExpectedResult = true)]
+    [TestCase("op_Implicit~", ExpectedResult = false)]
+    [TestCase("Count", ExpectedResult = true)]
+    [TestCase("Item(`0)", ExpectedResult = true)]
+    [TestCase("Item(``0)", ExpectedResult = false)]
+    [TestCase("System#Collections#IList#Item(System.Int32)", ExpectedResult = true)]
     [TestCase("System#IDisposable#Dispose", ExpectedResult = true)]
     [TestCase("IDisposable#Dispose", ExpectedResult = false)]
     public bool TestIsSignatureValid(string signature)
-        => Sample.CreateFullMethodName(signature).IsSignatureValid;
+        => Sample.CreateFullMemberName(signature).IsSignatureValid;
 
     [Test]
     public void TestIsSignatureValidEmpty()
-        => Assert.That(Sample.CreateFullMethodName(string.Empty).IsSignatureValid, Is.False);
+        => Assert.That(Sample.CreateFullMemberName(string.Empty).IsSignatureValid, Is.False);
 
     [TestCase("Parse(System.String)", 0, ExpectedResult = true)]
     [TestCase("Add(`0)", 1, ExpectedResult = true)]
     [TestCase("Add(`0)", 0, ExpectedResult = false)]
     [TestCase("Add(`1)", 1, ExpectedResult = false)]
     [TestCase("Add(`1)", 2, ExpectedResult = true)]
+    [TestCase("op_Implicit", 0, ExpectedResult = true)]
+    [TestCase("Item(`0)", 1, ExpectedResult = true)]
+    [TestCase("Item(`0)", 0, ExpectedResult = false)]
     [TestCase("not valid", 1, ExpectedResult = false)]
     public bool TestIsSignatureValidForDeclaringType(string signature, int declaringTypeGenericParameterCount)
-        => Sample.CreateFullMethodName(signature).IsSignatureValidForDeclaringType(declaringTypeGenericParameterCount);
+        => Sample.CreateFullMemberName(signature).IsSignatureValidForDeclaringType(declaringTypeGenericParameterCount);
 
     [Test]
     public void TestIsSignatureValidForDeclaringTypeNegativeCount()
     {
-        FullMethodName Instance = Sample.CreateFullMethodName();
+        FullMemberName Instance = Sample.CreateFullMemberName();
 
         Assert.That(() => Instance.IsSignatureValidForDeclaringType(Sample.NegativeCount), Throws.TypeOf<ArgumentOutOfRangeException>());
     }
@@ -85,14 +94,17 @@ internal class FullMethodNameExtensionTest
     [TestCase("Ns", "Outer`2.Plain.Inner`3", "Run(`5)", ExpectedResult = false)]
     [TestCase("Ns", "Money", "#cctor", ExpectedResult = true)]
     [TestCase("Ns", "Money", "op_Implicit(Ns.Money)~System.Decimal", ExpectedResult = true)]
+    [TestCase("Ns", "Money", "op_Implicit", ExpectedResult = true)]
+    [TestCase("System.Collections.Generic", "List`1", "Item(`0)", ExpectedResult = true)]
+    [TestCase("System", "Int32", "Item(`0)", ExpectedResult = false)]
     [TestCase("Ns", "Coll`1", "System#IEquatable{System#Collections#Generic#List{T}[,]}#Equals(System.Collections.Generic.List{`0}[0:,0:])", ExpectedResult = true)]
     public bool TestIsValid(string @namespace, string typeName, string signature)
-        => new FullMethodName(@namespace, typeName, signature).IsValid;
+        => new FullMemberName(@namespace, typeName, signature).IsValid;
 
     [Test]
     public void TestIsValidUsesTypeNameCount()
     {
-        FullMethodName Instance = new(Sample.Namespace, Sample.TypeName, Sample.DeclaringTypeParameterMethodSignature);
+        FullMemberName Instance = new(Sample.Namespace, Sample.TypeName, Sample.DeclaringTypeParameterMethodSignature);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Instance.IsNamespaceValid, Is.True);

@@ -4,7 +4,7 @@ using System;
 using NUnit.Framework;
 
 [TestFixture]
-internal class FullMethodSignatureTest
+internal class FullMemberSignatureTest
 {
     [TestCase("System", "Int32", "Parse(System.String)", ExpectedResult = "System.Int32.Parse(System.String)")]
     [TestCase("System", "Object", "GetHashCode", ExpectedResult = "System.Object.GetHashCode")]
@@ -14,8 +14,11 @@ internal class FullMethodSignatureTest
     [TestCase("System.Collections.Generic", "List`1", "Add(`0)", ExpectedResult = "System.Collections.Generic.List`1.Add(`0)")]
     [TestCase("System.Collections.Generic", "Dictionary`2", "Add(`0,`1)", ExpectedResult = "System.Collections.Generic.Dictionary`2.Add(`0,`1)")]
     [TestCase("System.Collections.Generic", "List`1", "ConvertAll``1(System.Converter{`0,``0})", ExpectedResult = "System.Collections.Generic.List`1.ConvertAll``1(System.Converter{`0,``0})")]
+    [TestCase("System.Collections.Generic", "List`1", "Item(System.Int32)", ExpectedResult = "System.Collections.Generic.List`1.Item(System.Int32)")]
+    [TestCase("System.Collections.Generic", "List`1", "Count", ExpectedResult = "System.Collections.Generic.List`1.Count")]
+    [TestCase("Ns", "Money", "op_Implicit", ExpectedResult = "Ns.Money.op_Implicit")]
     public string TestTo(string @namespace, string typeName, string signature)
-        => StringFormatHelper.ToFullMethodSignature(new FullMethodName(@namespace, typeName, signature));
+        => StringFormatHelper.ToFullMemberSignature(new FullMemberName(@namespace, typeName, signature));
 
     [TestCase("not valid", "Int32", "Parse(System.String)")]
     [TestCase("System.", "Int32", "Parse(System.String)")]
@@ -30,32 +33,32 @@ internal class FullMethodSignatureTest
     [TestCase("System.Collections.Generic", "List`1", "Convert``1(``1)")]
     public void TestToInvalid(string @namespace, string typeName, string signature)
     {
-        FullMethodName Instance = new(@namespace, typeName, signature);
+        FullMemberName Instance = new(@namespace, typeName, signature);
 
-        Assert.That(() => StringFormatHelper.ToFullMethodSignature(Instance),
-                    Throws.ArgumentException.With.Message.EqualTo("The full name of the method is not valid. (Parameter 'fullMethodName')"));
+        Assert.That(() => StringFormatHelper.ToFullMemberSignature(Instance),
+                    Throws.ArgumentException.With.Message.EqualTo("The full name of the member is not valid. (Parameter 'fullMemberName')"));
     }
 
     [Test]
     public void TestToEmptyMembers()
     {
-        FullMethodName EmptyNamespace = new(string.Empty, Sample.TypeName, Sample.MethodSignature);
-        FullMethodName EmptyTypeName = new(Sample.Namespace, string.Empty, Sample.MethodSignature);
-        FullMethodName EmptySignature = new(Sample.Namespace, Sample.TypeName, string.Empty);
+        FullMemberName EmptyNamespace = new(string.Empty, Sample.TypeName, Sample.MethodSignature);
+        FullMemberName EmptyTypeName = new(Sample.Namespace, string.Empty, Sample.MethodSignature);
+        FullMemberName EmptySignature = new(Sample.Namespace, Sample.TypeName, string.Empty);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => StringFormatHelper.ToFullMethodSignature(EmptyNamespace), Throws.ArgumentException.With.Message.EqualTo("The full name of the method is not valid. (Parameter 'fullMethodName')"));
-        Assert.That(() => StringFormatHelper.ToFullMethodSignature(EmptyTypeName), Throws.ArgumentException.With.Message.EqualTo("The full name of the method is not valid. (Parameter 'fullMethodName')"));
-        Assert.That(() => StringFormatHelper.ToFullMethodSignature(EmptySignature), Throws.ArgumentException.With.Message.EqualTo("The full name of the method is not valid. (Parameter 'fullMethodName')"));
+        Assert.That(() => StringFormatHelper.ToFullMemberSignature(EmptyNamespace), Throws.ArgumentException.With.Message.EqualTo("The full name of the member is not valid. (Parameter 'fullMemberName')"));
+        Assert.That(() => StringFormatHelper.ToFullMemberSignature(EmptyTypeName), Throws.ArgumentException.With.Message.EqualTo("The full name of the member is not valid. (Parameter 'fullMemberName')"));
+        Assert.That(() => StringFormatHelper.ToFullMemberSignature(EmptySignature), Throws.ArgumentException.With.Message.EqualTo("The full name of the member is not valid. (Parameter 'fullMemberName')"));
     }
 
     [Test]
     public void TestToNull()
     {
-        FullMethodName NullFullMethodName = Sample.CreateNull<FullMethodName>();
+        FullMemberName NullFullMemberName = Sample.CreateNull<FullMemberName>();
 
-        Assert.That(() => StringFormatHelper.ToFullMethodSignature(NullFullMethodName),
-                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("fullMethodName"));
+        Assert.That(() => StringFormatHelper.ToFullMemberSignature(NullFullMemberName),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("fullMemberName"));
     }
 
     [TestCase("System.Int32.Parse(System.String)", "System", "Int32", "Parse(System.String)")]
@@ -84,9 +87,14 @@ internal class FullMethodSignatureTest
     [TestCase("Ns.Many`1.System#Collections#Generic#IComparer{System#Int32?}#Compare(System.Nullable{System.Int32},System.Nullable{System.Int32})", "Ns", "Many`1", "System#Collections#Generic#IComparer{System#Int32?}#Compare(System.Nullable{System.Int32},System.Nullable{System.Int32})")]
     [TestCase("Ns.Many`1.System#IEquatable{System#Collections#Generic#List{T}[,]}#Equals(System.Collections.Generic.List{`0}[0:,0:])", "Ns", "Many`1", "System#IEquatable{System#Collections#Generic#List{T}[,]}#Equals(System.Collections.Generic.List{`0}[0:,0:])")]
     [TestCase("Ns.Many`1.Ns#Host{System#String}#IInner{T}#Run(`0)", "Ns", "Many`1", "Ns#Host{System#String}#IInner{T}#Run(`0)")]
-    public void TestTryParse(string fullMethodSignature, string @namespace, string typeName, string signature)
+    [TestCase("System.Collections.Generic.List`1.Item(`0)", "System.Collections.Generic", "List`1", "Item(`0)")]
+    [TestCase("System.Collections.Generic.List`1.Count", "System.Collections.Generic", "List`1", "Count")]
+    [TestCase("Ns.Money.op_Implicit", "Ns", "Money", "op_Implicit")]
+    [TestCase("Ns.Money.op_Implicit(Ns.Money)", "Ns", "Money", "op_Implicit(Ns.Money)")]
+    [TestCase("Ns.Coll`1.System#Collections#IList#Item(System.Int32)", "Ns", "Coll`1", "System#Collections#IList#Item(System.Int32)")]
+    public void TestTryParse(string fullMemberSignature, string @namespace, string typeName, string signature)
     {
-        bool IsValid = StringFormatHelper.TryParseFullMethodSignature(fullMethodSignature, out FullMethodName Result);
+        bool IsValid = StringFormatHelper.TryParseFullMemberSignature(fullMemberSignature, out FullMemberName Result);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.True);
@@ -101,9 +109,9 @@ internal class FullMethodSignatureTest
         const string Namespace = "System.Collections.Generic";
         const string TypeName = "List`1";
         const string Signature = "Add(`0)";
-        const string FullMethodSignature = $"{Namespace}.{TypeName}.{Signature}";
+        const string FullMemberSignature = $"{Namespace}.{TypeName}.{Signature}";
 
-        bool IsValid = StringFormatHelper.TryParseFullMethodSignature(FullMethodSignature, out FullMethodName Result);
+        bool IsValid = StringFormatHelper.TryParseFullMemberSignature(FullMemberSignature, out FullMemberName Result);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.True);
@@ -124,8 +132,10 @@ internal class FullMethodSignatureTest
     [TestCase("Ns.Outer`1.Plain.Inner`2.Run(`3)", ExpectedResult = false)]
     [TestCase("Ns.Money`1.op_Implicit(Ns.Money)~`0", ExpectedResult = true)]
     [TestCase("Ns.Money.op_Implicit(Ns.Money)~`0", ExpectedResult = false)]
-    public bool TestTryParseUsesTypeNameCount(string fullMethodSignature)
-        => StringFormatHelper.TryParseFullMethodSignature(fullMethodSignature, out _);
+    [TestCase("Ns.Coll`1.Item(`0)", ExpectedResult = true)]
+    [TestCase("Ns.Coll.Item(`0)", ExpectedResult = false)]
+    public bool TestTryParseUsesTypeNameCount(string fullMemberSignature)
+        => StringFormatHelper.TryParseFullMemberSignature(fullMemberSignature, out _);
 
     [TestCase("Parse")]
     [TestCase("Parse(System.String)")]
@@ -149,19 +159,20 @@ internal class FullMethodSignatureTest
     [TestCase("System.Int32.Parse``1(``1)")]
     [TestCase("System.Int32.#ctor``1")]
     [TestCase("System.Int32.#cctor()")]
-    [TestCase("Ns.Money.op_Implicit(Ns.Money)")]
     [TestCase("Ns.Money.op_Implicit(Ns.Money)~")]
     [TestCase("Ns.Money.Parse(System.String)~System.Int32")]
     [TestCase("Ns.Outer`1.Inner.Run(`1)")]
     [TestCase("Ns.Outer.Inner`1.Run(`1)")]
     [TestCase("Ns.Coll`1.IDisposable#Dispose")]
     [TestCase("Ns.Coll`1.System#IEquatable{`0}#Equals(`0)")]
+    [TestCase("Ns.Coll`1.Item(``0)")]
+    [TestCase("Ns.Money.op_Implicit~")]
     [TestCase(".Parse")]
     [TestCase("Ns.Type.")]
     [TestCase(".")]
-    public void TestTryParseInvalid(string fullMethodSignature)
+    public void TestTryParseInvalid(string fullMemberSignature)
     {
-        bool IsValid = StringFormatHelper.TryParseFullMethodSignature(fullMethodSignature, out FullMethodName Result);
+        bool IsValid = StringFormatHelper.TryParseFullMemberSignature(fullMemberSignature, out FullMemberName Result);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.False);
@@ -173,7 +184,7 @@ internal class FullMethodSignatureTest
     [Test]
     public void TestTryParseEmpty()
     {
-        bool IsValid = StringFormatHelper.TryParseFullMethodSignature(string.Empty, out FullMethodName Result);
+        bool IsValid = StringFormatHelper.TryParseFullMemberSignature(string.Empty, out FullMemberName Result);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.False);
@@ -185,10 +196,10 @@ internal class FullMethodSignatureTest
     [Test]
     public void TestTryParseNull()
     {
-        string NullFullMethodSignature = Sample.CreateNull<string>();
+        string NullFullMemberSignature = Sample.CreateNull<string>();
 
-        Assert.That(() => StringFormatHelper.TryParseFullMethodSignature(NullFullMethodSignature, out _),
-                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("fullMethodSignature"));
+        Assert.That(() => StringFormatHelper.TryParseFullMemberSignature(NullFullMemberSignature, out _),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("fullMemberSignature"));
     }
 
     [TestCase("System.Int32.Parse(System.String)")]
@@ -201,14 +212,16 @@ internal class FullMethodSignatureTest
     [TestCase("Ns.Money.op_Implicit(Ns.Money)~System.Decimal")]
     [TestCase("Ns.Outer`1.Inner`1.Deepest.#ctor(`0,`1)")]
     [TestCase("Ns.Many`1.Ns#Host{System#String}#IInner{T}#Run(`0)")]
-    public void TestParseThenBuild(string fullMethodSignature)
+    [TestCase("System.Collections.Generic.List`1.Item(`0)")]
+    [TestCase("Ns.Money.op_Implicit")]
+    public void TestParseThenBuild(string fullMemberSignature)
     {
-        bool IsValid = StringFormatHelper.TryParseFullMethodSignature(fullMethodSignature, out FullMethodName Parsed);
+        bool IsValid = StringFormatHelper.TryParseFullMemberSignature(fullMemberSignature, out FullMemberName Parsed);
         Assert.That(IsValid, Is.True);
 
-        string Result = StringFormatHelper.ToFullMethodSignature(Parsed);
+        string Result = StringFormatHelper.ToFullMemberSignature(Parsed);
 
-        Assert.That(Result, Is.EqualTo(fullMethodSignature));
+        Assert.That(Result, Is.EqualTo(fullMemberSignature));
     }
 
     [TestCase("System", "Int32", "Parse(System.String)")]
@@ -218,10 +231,10 @@ internal class FullMethodSignatureTest
     [TestCase("System.Collections.Generic", "List`1", "ConvertAll``1(System.Converter{`0,``0})")]
     public void TestBuildThenParse(string @namespace, string typeName, string signature)
     {
-        FullMethodName Instance = new(@namespace, typeName, signature);
-        string FullMethodSignature = StringFormatHelper.ToFullMethodSignature(Instance);
+        FullMemberName Instance = new(@namespace, typeName, signature);
+        string FullMemberSignature = StringFormatHelper.ToFullMemberSignature(Instance);
 
-        bool IsValid = StringFormatHelper.TryParseFullMethodSignature(FullMethodSignature, out FullMethodName Result);
+        bool IsValid = StringFormatHelper.TryParseFullMemberSignature(FullMemberSignature, out FullMemberName Result);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.True);

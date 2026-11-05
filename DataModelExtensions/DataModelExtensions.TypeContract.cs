@@ -1,6 +1,7 @@
 namespace CSharpV.Models;
 
 using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 
@@ -32,12 +33,26 @@ public static partial class DataModelExtensions
                HasNoDuplicateMethods(typeContract);
 
         /// <summary>
+        /// Gets a value indicating whether the <see cref="TypeContract.Properties"/> member is valid.
+        /// </summary>
+        public bool IsPropertiesValid
+            => (StringFormatHelper.TryParseDeclaringTypeSignature(typeContract.Signature, out (string NamespaceQualifiedName, ImmutableArray<TypeSegment> Segments, int GenericParameterCount) Parts)
+                   ? IsPropertiesValidForDeclaringType(typeContract, Parts.GenericParameterCount)
+                   : typeContract.Properties.All(p => p.IsValid)) &&
+               HasNoDuplicateProperties(typeContract) &&
+               HasNoPropertyNameConflict(typeContract);
+
+        /// <summary>
         /// Gets a value indicating whether the entire instance is valid, when the namespace that contains the type is not known.
         /// </summary>
         public bool IsValid
             => StringFormatHelper.TryParseDeclaringTypeSignature(typeContract.Signature, out (string NamespaceQualifiedName, ImmutableArray<TypeSegment> Segments, int GenericParameterCount) Parts) &&
                IsMethodsValidForDeclaringType(typeContract, Parts.GenericParameterCount) &&
-               HasNoDuplicateMethods(typeContract);
+               HasNoDuplicateMethods(typeContract) &&
+               IsPropertiesValidForDeclaringType(typeContract, Parts.GenericParameterCount) &&
+               HasNoDuplicateProperties(typeContract) &&
+               HasNoPropertyNameConflict(typeContract) &&
+               HasNoMethodPropertyNameConflict(typeContract);
 
         /// <summary>
         /// Checks whether the <see cref="TypeContract.Signature"/> member is valid for a type in the specified namespace.
@@ -67,4 +82,38 @@ public static partial class DataModelExtensions
 
     private static bool HasNoDuplicateMethods(TypeContract typeContract)
         => HasNoDuplicates(typeContract.Methods.Select(p => p.Signature));
+
+    private static bool IsPropertiesValidForDeclaringType(TypeContract typeContract, int declaringTypeGenericParameterCount)
+        => typeContract.Properties.All(p => p.IsValidForDeclaringType(declaringTypeGenericParameterCount));
+
+    private static bool HasNoDuplicateProperties(TypeContract typeContract)
+        => HasNoDuplicates(typeContract.Properties.Select(p => p.Signature));
+
+    // C# allows several indexers with the same name, but not a property and another property or an indexer with the same name.
+    private static bool HasNoPropertyNameConflict(TypeContract typeContract)
+        => GetPropertyNames(typeContract).GroupBy(p => p.Identifier, StringComparer.Ordinal)
+                                         .All(p => p.Count() == 1 || p.All(item => item.IsIndexer));
+
+    // C# does not allow a method and a property to have the same name, and a full member name relies on it to identify a member.
+    private static bool HasNoMethodPropertyNameConflict(TypeContract typeContract)
+    {
+        HashSet<string> MethodNameSet = new(GetMethodNames(typeContract), StringComparer.Ordinal);
+
+        return !GetPropertyNames(typeContract).Any(p => MethodNameSet.Contains(p.Identifier));
+    }
+
+    // Identifiers do not depend on the number of type parameters of the declaring type, so the largest one is used.
+    private static IEnumerable<string> GetMethodNames(TypeContract typeContract)
+    {
+        foreach (MethodContract Method in typeContract.Methods)
+            if (StringFormatHelper.TryParseMethodSignature(Method.Signature, int.MaxValue, out (string Identifier, int MethodGenericParameterCount, ImmutableArray<string> Parameters, string ReturnType) Parts))
+                yield return Parts.Identifier;
+    }
+
+    private static IEnumerable<(string Identifier, bool IsIndexer)> GetPropertyNames(TypeContract typeContract)
+    {
+        foreach (PropertyContract Property in typeContract.Properties)
+            if (StringFormatHelper.TryParsePropertySignature(Property.Signature, int.MaxValue, out (string Identifier, ImmutableArray<string> Parameters) Parts))
+                yield return (Parts.Identifier, Parts.Parameters.Length > 0);
+    }
 }

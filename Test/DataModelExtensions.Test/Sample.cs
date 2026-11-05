@@ -12,6 +12,9 @@ internal static class Sample
     public const string GenericTypeName = "List`1";
     public const string MethodSignature = "Parse(System.String)";
     public const string DeclaringTypeParameterMethodSignature = "Add(`0)";
+    public const string PropertySignature = "Count";
+    public const string IndexerSignature = "Item(System.Int32)";
+    public const string DeclaringTypeParameterIndexerSignature = "Item(`0)";
     public const string TypeSignature = "System.Int32";
     public const string GenericTypeSignature = "System.Collections.Generic.List`1";
     public const string Invalid = "not valid";
@@ -44,10 +47,10 @@ internal static class Sample
     public static FullTypeName CreateFullTypeName(string typeName = "ArgumentException")
         => new(Namespace, typeName);
 
-    public static FullMethodName CreateFullMethodName(string signature = MethodSignature)
+    public static FullMemberName CreateFullMemberName(string signature = MethodSignature)
         => new(Namespace, TypeName, signature);
 
-    public static FullMethodName CreateGenericFullMethodName(string signature = DeclaringTypeParameterMethodSignature)
+    public static FullMemberName CreateGenericFullMemberName(string signature = DeclaringTypeParameterMethodSignature)
         => new(GenericNamespace, GenericTypeName, signature);
 
     public static Precondition CreatePrecondition(string condition = "value is not null")
@@ -56,17 +59,26 @@ internal static class Sample
     public static Postcondition CreatePostcondition(string condition = "result >= 0")
         => new(condition, "The result is not negative.", ConditionSource.Manual);
 
+    public static MemberContract CreateMemberContract()
+        => new([CreatePrecondition()], [CreatePostcondition()], [CreateFullTypeName()], NoThrow: false);
+
     public static MethodContract CreateMethodContract(string signature = MethodSignature)
-        => new(signature, InheritDoc: null, [CreatePrecondition()], [CreatePostcondition()], [CreateFullTypeName()], NoThrow: false);
+        => new(signature, InheritDoc: null, CreateMemberContract());
 
     public static MethodContract CreateInheritingMethodContract()
-        => new(MethodSignature, CreateFullMethodName(), [], [], [], NoThrow: false);
+        => new(MethodSignature, CreateFullMemberName(), MemberContract.Empty);
+
+    public static PropertyContract CreatePropertyContract(string signature = PropertySignature)
+        => new(signature, InheritDoc: null, CreateMemberContract(), CreateMemberContract());
+
+    public static PropertyContract CreateInheritingPropertyContract()
+        => new(PropertySignature, CreateFullMemberName(PropertySignature), MemberContract.Empty, MemberContract.Empty);
 
     public static TypeContract CreateTypeContract(string signature = TypeSignature)
-        => new(signature, [CreateMethodContract()]);
+        => new(signature, [CreateMethodContract()], [CreatePropertyContract()]);
 
     public static TypeContract CreateGenericTypeContract()
-        => new(GenericTypeSignature, [CreateMethodContract(DeclaringTypeParameterMethodSignature)]);
+        => new(GenericTypeSignature, [CreateMethodContract(DeclaringTypeParameterMethodSignature)], [CreatePropertyContract(DeclaringTypeParameterIndexerSignature)]);
 
     public static NamespaceContract CreateNamespaceContract(string @namespace = Namespace)
         => new(@namespace, [CreateTypeContract()]);

@@ -265,6 +265,37 @@ internal class NestingDepthTest
         => Assert.That(() => StringFormatHelper.ToMethodSignature((MethodIdentifier, 0, [Depth3], string.Empty), declaringTypeGenericParameterCount: 0),
                        Throws.ArgumentException.With.Message.EqualTo($"'{Depth3}' contains an invalid parameter. (Parameter 'parameters')"));
 
+    [TestCase($"Item({Depth2})", ExpectedResult = true)]
+    [TestCase($"Item({Depth2},{Depth2})", ExpectedResult = true)]
+    [TestCase($"Item({TypeParameterDepth2})", ExpectedResult = true)]
+    [TestCase($"Item({Depth3})", ExpectedResult = false)]
+    [TestCase($"Item({Depth0},{Depth3})", ExpectedResult = false)]
+    [TestCase($"Item({TypeParameterDepth3})", ExpectedResult = false)]
+    public bool TestTryParsePropertySignature(string propertySignature)
+        => StringFormatHelper.TryParsePropertySignature(propertySignature, declaringTypeGenericParameterCount: 1, out _);
+
+    [Test]
+    public void TestToPropertySignatureOverLimit()
+    {
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(StringFormatHelper.ToPropertySignature("Item", [Depth2], declaringTypeGenericParameterCount: 0), Is.EqualTo($"Item({Depth2})"));
+        Assert.That(() => StringFormatHelper.ToPropertySignature("Item", [Depth0, Depth3], declaringTypeGenericParameterCount: 0),
+                    Throws.ArgumentException.With.Message.EqualTo($"'{Depth0},{Depth3}' contains an invalid parameter. (Parameter 'parameters')"));
+    }
+
+    [Test]
+    public void TestPropertyContractOverLimit()
+    {
+        PropertyContract AtLimit = Sample.CreatePropertyContract($"Item({Depth2})");
+        PropertyContract OverLimit = Sample.CreatePropertyContract($"Item({Depth3})");
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(AtLimit.IsValid, Is.True);
+        Assert.That(OverLimit.IsSignatureValid, Is.False);
+        Assert.That(OverLimit.IsValid, Is.False);
+        Assert.That(StringFormatHelper.TryParseFullMemberSignature($"{FullSignaturePrefix}Item({Depth3})", out _), Is.False);
+    }
+
     [Test]
     public void TestMethodContractAtLimit()
     {
@@ -290,9 +321,9 @@ internal class NestingDepthTest
     }
 
     [Test]
-    public void TestFullMethodNameAtLimit()
+    public void TestFullMemberNameAtLimit()
     {
-        FullMethodName Instance = Sample.CreateFullMethodName(SignatureAtLimit);
+        FullMemberName Instance = Sample.CreateFullMemberName(SignatureAtLimit);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Instance.IsSignatureValid, Is.True);
@@ -301,9 +332,9 @@ internal class NestingDepthTest
     }
 
     [Test]
-    public void TestFullMethodNameOverLimit()
+    public void TestFullMemberNameOverLimit()
     {
-        FullMethodName Instance = Sample.CreateFullMethodName(SignatureOverLimit);
+        FullMemberName Instance = Sample.CreateFullMemberName(SignatureOverLimit);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Instance.IsSignatureValid, Is.False);
@@ -316,13 +347,13 @@ internal class NestingDepthTest
     [TestCase(FullSignatureOverLimit, ExpectedResult = false)]
     [TestCase($"{FullSignaturePrefix}Parse({Depth0},{Depth3})", ExpectedResult = false)]
     [TestCase($"{FullSignaturePrefix}Parse({Depth3},{Depth0})", ExpectedResult = false)]
-    public bool TestTryParseFullMethodSignature(string fullMethodSignature)
-        => StringFormatHelper.TryParseFullMethodSignature(fullMethodSignature, out _);
+    public bool TestTryParseFullMemberSignature(string fullMemberSignature)
+        => StringFormatHelper.TryParseFullMemberSignature(fullMemberSignature, out _);
 
     [Test]
-    public void TestTryParseFullMethodSignatureOverLimitResult()
+    public void TestTryParseFullMemberSignatureOverLimitResult()
     {
-        bool IsValid = StringFormatHelper.TryParseFullMethodSignature(FullSignatureOverLimit, out FullMethodName Result);
+        bool IsValid = StringFormatHelper.TryParseFullMemberSignature(FullSignatureOverLimit, out FullMemberName Result);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsValid, Is.False);
@@ -332,19 +363,19 @@ internal class NestingDepthTest
     }
 
     [Test]
-    public void TestToFullMethodSignatureAtLimit()
+    public void TestToFullMemberSignatureAtLimit()
     {
-        string Result = StringFormatHelper.ToFullMethodSignature(Sample.CreateFullMethodName(SignatureAtLimit));
+        string Result = StringFormatHelper.ToFullMemberSignature(Sample.CreateFullMemberName(SignatureAtLimit));
 
         Assert.That(Result, Is.EqualTo(FullSignatureAtLimit));
     }
 
     [Test]
-    public void TestToFullMethodSignatureOverLimit()
+    public void TestToFullMemberSignatureOverLimit()
     {
-        FullMethodName Instance = Sample.CreateFullMethodName(SignatureOverLimit);
+        FullMemberName Instance = Sample.CreateFullMemberName(SignatureOverLimit);
 
-        Assert.That(() => StringFormatHelper.ToFullMethodSignature(Instance), Throws.ArgumentException.With.Message.EqualTo("The full name of the method is not valid. (Parameter 'fullMethodName')"));
+        Assert.That(() => StringFormatHelper.ToFullMemberSignature(Instance), Throws.ArgumentException.With.Message.EqualTo("The full name of the member is not valid. (Parameter 'fullMemberName')"));
     }
 
     [TestCase($"Ns.Outer{{{Depth1}}}.Inner{{{Depth1}}}", ExpectedResult = true)]

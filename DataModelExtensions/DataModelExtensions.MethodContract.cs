@@ -1,7 +1,6 @@
 namespace CSharpV.Models;
 
 using System;
-using System.Linq;
 
 /// <content>
 /// Contains the extension for <see cref="MethodContract"/>.
@@ -23,30 +22,16 @@ public static partial class DataModelExtensions
 
         /// <summary>
         /// Gets a value indicating whether the <see cref="MethodContract.InheritDoc"/> member is valid.
-        /// The member is valid if it is <see langword="null"/>, equal to <see cref="FullMethodName.Empty"/>, or a valid <see cref="FullMethodName"/> object.
+        /// The member is valid if it is <see langword="null"/>, equal to <see cref="FullMemberName.Empty"/>, or a valid <see cref="FullMemberName"/> object.
         /// </summary>
         public bool IsInheritDocValid
-            => methodContract.InheritDoc is null ||
-               methodContract.InheritDoc == FullMethodName.Empty ||
-               methodContract.InheritDoc.IsValid;
+            => IsValidInheritDoc(methodContract.InheritDoc);
 
         /// <summary>
-        /// Gets a value indicating whether the <see cref="MethodContract.Preconditions"/> member is valid.
+        /// Gets a value indicating whether the <see cref="MethodContract.Contract"/> member is valid.
         /// </summary>
-        public bool IsPreconditionsValid
-            => methodContract.Preconditions.All(p => p.IsValid);
-
-        /// <summary>
-        /// Gets a value indicating whether the <see cref="MethodContract.Postconditions"/> member is valid.
-        /// </summary>
-        public bool IsPostconditionsValid
-            => methodContract.Postconditions.All(p => p.IsValid);
-
-        /// <summary>
-        /// Gets a value indicating whether the <see cref="MethodContract.Exceptions"/> member is valid.
-        /// </summary>
-        public bool IsExceptionsValid
-            => methodContract.Exceptions.All(p => p.IsValid);
+        public bool IsContractValid
+            => methodContract.Contract.IsValid;
 
         /// <summary>
         /// Gets a value indicating whether the entire instance is valid, when the number of type parameters of the declaring type is not known.
@@ -71,19 +56,18 @@ public static partial class DataModelExtensions
         {
             return methodContract.IsSignatureValidForDeclaringType(declaringTypeGenericParameterCount) &&
                    methodContract.IsInheritDocValid &&
-                   methodContract.IsPreconditionsValid &&
-                   methodContract.IsPostconditionsValid &&
-                   methodContract.IsExceptionsValid &&
-                   IsConsistent(methodContract);
+                   methodContract.IsContractValid &&
+                   IsConsistentWithInheritDoc(methodContract.InheritDoc, methodContract.Contract);
         }
     }
 #pragma warning restore CA1034
 
-    private static bool IsConsistent(MethodContract methodContract)
-        => methodContract.InheritDoc is null
-            ? !methodContract.NoThrow || methodContract.Exceptions.IsEmpty
-            : methodContract.Preconditions.IsEmpty &&
-              methodContract.Postconditions.IsEmpty &&
-              methodContract.Exceptions.IsEmpty &&
-              !methodContract.NoThrow;
+    private static bool IsValidInheritDoc(FullMemberName? inheritDoc)
+        => inheritDoc is null ||
+           inheritDoc == FullMemberName.Empty ||
+           inheritDoc.IsValid;
+
+    // An inherited contract is not stated, so a member that inherits its documentation has an empty contract, or no contract for a missing accessor.
+    private static bool IsConsistentWithInheritDoc(FullMemberName? inheritDoc, MemberContract? contract)
+        => inheritDoc is null || contract is null || contract == MemberContract.Empty;
 }

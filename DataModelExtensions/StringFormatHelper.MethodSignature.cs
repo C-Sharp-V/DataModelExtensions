@@ -151,9 +151,9 @@ public static partial class StringFormatHelper
     }
 
     private static bool IsValidMethodName(string identifier, int methodGenericParameterCount)
-        => IsAnyConstructorName(identifier) ? methodGenericParameterCount == 0 : IsValidMethodIdentifier(identifier);
+        => IsAnyConstructorName(identifier) ? methodGenericParameterCount == 0 : IsValidMemberIdentifier(identifier);
 
-    private static bool IsValidMethodIdentifier(string identifier)
+    private static bool IsValidMemberIdentifier(string identifier)
         => IdentifierHelper.IsValidIdentifier(identifier) || TryParseExplicitImplementationName(identifier, out _);
 
     private static bool IsValidStaticConstructorParameterList(string identifier, ReadOnlySpan<string> parameters)
@@ -171,7 +171,7 @@ public static partial class StringFormatHelper
             if (methodGenericParameterCount > 0)
                 throw new ArgumentException("A static constructor has no type parameters.", nameof(methodGenericParameterCount));
         }
-        else if (!IsValidMethodIdentifier(identifier))
+        else if (!IsValidMemberIdentifier(identifier))
         {
             throw new ArgumentException($"'{identifier}' is not a valid identifier.", nameof(identifier));
         }

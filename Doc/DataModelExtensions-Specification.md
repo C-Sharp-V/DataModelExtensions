@@ -38,13 +38,13 @@ Strings are validated according to the data model specification in the *String F
 
 Members that are a reference to another class of the data model are validated using the corresponding `IsValid` extension property, unless specified otherwise.
 
-Collections are valid if all items are valid, and for those that disallow duplicates, if there are no duplicates, otherwise they are not. Unless specified otherwise, an empty collection is valid in itself. For instance, for a `MethodContract` instance with no precondition `IsPreconditionsValid` returns `true`, but this does not imply that `IsValid` returns `true` for the instance.
+Collections are valid if all items are valid, and for those that disallow duplicates, if there are no duplicates, otherwise they are not. Unless specified otherwise, an empty collection is valid in itself. For instance, for a `MemberContract` instance with no precondition `IsPreconditionsValid` returns `true`, but this does not imply that `IsValid` returns `true` for the instance.
 
 To implement these extensions, refer to the data model specification document, which defines what is valid and what is not.
 
 ### Versioning
 
-This is the specification of version 3.0 of the data model extensions. It references version 2.0 of the [data model][data-model-spec].
+This is the specification of version 4.0 of the data model extensions. It references version 3.0 of the [data model][data-model-spec].
 
 Version 1.2 extends `MethodContract.IsInheritDocValid`, which now also accepts `FullMethodName.Empty` as the value of `InheritDoc` (see the [`MethodContract` Extension](#methodcontract-extension) section). Objects that were valid in version 1.1 are still valid.
 
@@ -75,6 +75,20 @@ It changes the following members, which breaks compatibility:
 
 Strings that were valid in version 2.0 are still valid, and methods return the same results for them.
 
+Version 4.0 supports version 3.0 of the data model: properties and indexers, and the contract of a method or accessor held in a `MemberContract` object. It adds:
++ The [`MemberContract` Extension](#membercontract-extension) and the [`PropertyContract` Extension](#propertycontract-extension).
++ The `IsContractValid` property of the [`MethodContract` Extension](#methodcontract-extension).
++ The `IsPropertiesValid` property of the [`TypeContract` Extension](#typecontract-extension).
++ The methods of the [Property Signature](#property-signature) section.
+
+It changes the following members, which breaks compatibility:
++ The `FullMethodName` extension becomes the [`FullMemberName` Extension](#fullmembername-extension), following the renaming of the class in the data model. Its `IsSignatureValid` and `IsValid` properties, and its `IsSignatureValidForDeclaringType` method, also accept a property signature.
++ The `IsPreconditionsValid`, `IsPostconditionsValid` and `IsExceptionsValid` properties of the `MethodContract` extension move to the `MemberContract` extension, with the members they validate. `MethodContract.IsValid` checks that `InheritDoc` and `Contract` are consistent, instead of `InheritDoc`, `NoThrow` and the collections.
++ `ToFullMethodSignature` and `TryParseFullMethodSignature` are renamed `ToFullMemberSignature` and `TryParseFullMemberSignature`. They take and return a `FullMemberName` object, and also accept a property signature. See the [Full Member Signature](#full-member-signature) section.
++ `TypeContract.IsValid` and `TypeContract.IsValidForNamespace` also check the `Properties` member, and return `false` if two members of the type have the same name where C# does not allow it (see the [`TypeContract` Extension](#typecontract-extension) section).
+
+Strings that were valid in version 3.0 are still valid, and methods return the same results for them. A `TypeContract` object that was valid in version 3.0 is still valid, since its `Properties` member is empty.
+
 The version number of this specification isn't tied to the version number of the data model. If the data model changes, but the result is not observable as a change in extensions, the version number of the data model extensions stays the same. Updating the referenced version alone does not change the version of this specification.
 
 Future versions of the specification must update the version number as follows:
@@ -89,17 +103,19 @@ Future versions of the specification must update the version number as follows:
 | `IsTypeNameValid` | `Boolean` | Validates member `TypeName` of the `FullTypeName` class using the `TryParseTypeName` method. |
 | `IsValid` | `Boolean` | Validates the entire instance of the `FullTypeName` class. |
 
-### `FullMethodName` Extension
+### `FullMemberName` Extension
 
 | Property Name | Type | Comment |
 | ------------- | ---- | ------- |
-| `IsNamespaceValid` | `Boolean` | Validates member `Namespace` of the `FullMethodName` class using the `TryParseNamespaceQualifiedName` method. |
-| `IsTypeNameValid` | `Boolean` | Validates member `TypeName` of the `FullMethodName` class using the `TryParseTypeName` method. |
-| `IsSignatureValid` | `Boolean` | Validates member `Signature` of the `FullMethodName` class using the `TryParseMethodSignature` method (see note below). |
-| `IsValid` | `Boolean` | Validates the entire instance of the `FullMethodName` class. |
+| `IsNamespaceValid` | `Boolean` | Validates member `Namespace` of the `FullMemberName` class using the `TryParseNamespaceQualifiedName` method. |
+| `IsTypeNameValid` | `Boolean` | Validates member `TypeName` of the `FullMemberName` class using the `TryParseTypeName` method. |
+| `IsSignatureValid` | `Boolean` | Validates member `Signature` of the `FullMemberName` class using the `TryParseMethodSignature` and `TryParsePropertySignature` methods (see notes below). |
+| `IsValid` | `Boolean` | Validates the entire instance of the `FullMemberName` class. |
 
-Note: a method signature cannot be validated in isolation because it may refer to type parameters of the declaring type, or of the types that contain it. Therefore, this property uses `int.MaxValue` as the number of type parameters for the declaring type, and a method is provided for when this count is known:
-+ `bool IsSignatureValidForDeclaringType(int declaringTypeGenericParameterCount)` transfers the call to `TryParseMethodSignature` with the provided `declaringTypeGenericParameterCount`.
+Note: the `Signature` member is valid if it is a valid method signature or a valid property signature, since a `FullMemberName` object can name a method or a property (including an indexer). The member is valid if `TryParseMethodSignature` returns `true` for it, or otherwise if `TryParsePropertySignature` returns `true` for it. Most valid property signatures are also valid method signatures, but not all: a property whose identifier is a conversion operator identifier, such as `op_Implicit`, has no return type, which `TryParseMethodSignature` requires. See the [Property Signature](#property-signature) section.
+
+Note: a member signature cannot be validated in isolation because it may refer to type parameters of the declaring type, or of the types that contain it. Therefore, this property uses `int.MaxValue` as the number of type parameters for the declaring type, and a method is provided for when this count is known:
++ `bool IsSignatureValidForDeclaringType(int declaringTypeGenericParameterCount)` calls `TryParseMethodSignature` and, if it returns `false`, `TryParsePropertySignature`, with the provided `declaringTypeGenericParameterCount`, and returns `true` if one of them returns `true`.
 + This method does not test `declaringTypeGenericParameterCount` itself: if it is less than zero, `TryParseMethodSignature` throws `ArgumentOutOfRangeException`.
 + `IsValid` returns `true` only if `IsNamespaceValid` and `IsTypeNameValid` are `true`, and `IsSignatureValidForDeclaringType` returns `true` for the total number of type parameters, `GenericParameterCount`, that `TryParseTypeName` gets from `TypeName`. As a result, `IsSignatureValid` can be `true` while `IsValid` is `false`, even though `IsNamespaceValid` and `IsTypeNameValid` are also `true`.
 
@@ -132,15 +148,30 @@ Note: the condition can only be validated in the more general context of the pro
 
 Note: since there is no requirement on the content of the `Description` member, there is no associated validation property.
 
+### `MemberContract` Extension
+
+| Property Name | Type | Comment |
+| ------------- | ---- | ------- |
+| `IsPreconditionsValid` | `Boolean` | Validates member `Preconditions` of the `MemberContract` class. The empty list is valid. |
+| `IsPostconditionsValid` | `Boolean` | Validates member `Postconditions` of the `MemberContract` class. The empty list is valid. |
+| `IsExceptionsValid` | `Boolean` | Validates member `Exceptions` of the `MemberContract` class. The empty list is valid. |
+| `IsValid` | `Boolean` | Validates the entire instance of the `MemberContract` class (see note below). |
+
+Note: since there is no requirement on the content of the `NoThrow` member, there is no associated validation property. `IsValid` checks that `NoThrow` and `Exceptions` are consistent, though: it returns `false` if `NoThrow` is `true` and `Exceptions` is not empty.
+
+Note: it is not an error for `Exceptions` to declare exceptions that are also listed in `Preconditions`. Sometimes an argument that is a candidate for a precondition cannot be verified as such, in which case `Exceptions` contains `ArgumentException`.
+
+Note: `IsValid` returns `true` for `MemberContract.Empty`.
+
+Note about duplicates: they are allowed in the `Preconditions`, `Postconditions` and `Exceptions` members.
+
 ### `MethodContract` Extension
 
 | Property Name | Type | Comment |
 | ------------- | ---- | ------- |
 | `IsSignatureValid` | `Boolean` | Validates member `Signature` of the `MethodContract` class using the `TryParseMethodSignature` method (see note below). |
 | `IsInheritDocValid` | `Boolean` | Validates member `InheritDoc` of the `MethodContract` class (see note below). |
-| `IsPreconditionsValid` | `Boolean` | Validates member `Preconditions` of the `MethodContract` class. The empty list is valid. |
-| `IsPostconditionsValid` | `Boolean` | Validates member `Postconditions` of the `MethodContract` class. The empty list is valid. |
-| `IsExceptionsValid` | `Boolean` | Validates member `Exceptions` of the `MethodContract` class. The empty list is valid. |
+| `IsContractValid` | `Boolean` | Validates member `Contract` of the `MethodContract` class. |
 | `IsValid` | `Boolean` | Validates the entire instance of the `MethodContract` class (see note below). |
 
 Note: a method signature cannot be validated in isolation because it may refer to type parameters of the declaring type, or of the types that contain it. The same goes for `IsValid` when validating the entire `MethodContract` object. Therefore, these properties use `int.MaxValue` as the number of type parameters for the declaring type, and two methods are provided for when this count is known (when validating a `TypeContract` object, for instance):
@@ -149,15 +180,31 @@ Note: a method signature cannot be validated in isolation because it may refer t
 + `IsSignatureValidForDeclaringType` does not test `declaringTypeGenericParameterCount` itself: if it is less than zero, `TryParseMethodSignature` throws `ArgumentOutOfRangeException`.
 + `IsValidForDeclaringType` performs other checks and may not reach that call, so it tests `declaringTypeGenericParameterCount` first and throws `ArgumentOutOfRangeException` if it is less than zero.
 
-Note: `IsInheritDocValid` returns `true` if `InheritDoc` is `null`, or if it is equal to `FullMethodName.Empty` (its `Namespace`, `TypeName` and `Signature` members are all the empty string), the value that represents an empty `<inheritdoc/>` element. Otherwise, it only checks whether its content, a `FullMethodName` object, is valid. As a result, `IsInheritDocValid` returns `true` for `FullMethodName.Empty` even though `IsValid` returns `false` for this object, and returns `false` for any other `FullMethodName` object with an empty member. Checking whether `InheritDoc` matches an existing method, or finding the method that an empty `<inheritdoc/>` element refers to, requires knowledge of other `AssemblyContract` objects, which is outside the scope of these extensions.
+Note: `IsInheritDocValid` returns `true` if `InheritDoc` is `null`, or if it is equal to `FullMemberName.Empty` (its `Namespace`, `TypeName` and `Signature` members are all the empty string), the value that represents an empty `<inheritdoc/>` element. Otherwise, it only checks whether its content, a `FullMemberName` object, is valid. As a result, `IsInheritDocValid` returns `true` for `FullMemberName.Empty` even though `IsValid` returns `false` for this object, and returns `false` for any other `FullMemberName` object with an empty member. The member that `InheritDoc` names can be a method or a property. Checking whether `InheritDoc` matches an existing member, or finding the member that an empty `<inheritdoc/>` element refers to, requires knowledge of other `AssemblyContract` objects, which is outside the scope of these extensions.
 
-Note: `FullMethodName.Empty` is not `null`, so when `InheritDoc` is equal to it, `IsValid` applies the same consistency checks as for any other inherited documentation.
+Note: if `InheritDoc` is not `null`, the contract is inherited, and `IsValid` returns `false` unless `Contract` is equal to `MemberContract.Empty`. `FullMemberName.Empty` is not `null`, so when `InheritDoc` is equal to it, `IsValid` applies the same consistency check as for any other inherited documentation.
 
-Note: since there is no requirement on the content of the `NoThrow` member, there is no associated validation property. `IsValid` checks that `NoThrow` and other members are consistent, though.
+### `PropertyContract` Extension
 
-Note: it is not an error for `Exceptions` to declare exceptions that are also listed in `Preconditions`. Sometimes an argument that is a candidate for a precondition cannot be verified as such, in which case `Exceptions` contains `ArgumentException`.
+In this section, "property" includes indexers.
 
-Note about duplicates: they are allowed in the `Preconditions`, `Postconditions` and `Exceptions` members.
+| Property Name | Type | Comment |
+| ------------- | ---- | ------- |
+| `IsSignatureValid` | `Boolean` | Validates member `Signature` of the `PropertyContract` class using the `TryParsePropertySignature` method (see note below). |
+| `IsInheritDocValid` | `Boolean` | Validates member `InheritDoc` of the `PropertyContract` class, as for the `MethodContract` class. |
+| `IsGetterContractValid` | `Boolean` | Validates member `GetterContract` of the `PropertyContract` class. `null` is valid. |
+| `IsSetterContractValid` | `Boolean` | Validates member `SetterContract` of the `PropertyContract` class. `null` is valid. |
+| `IsValid` | `Boolean` | Validates the entire instance of the `PropertyContract` class (see notes below). |
+
+Note: a property signature cannot be validated in isolation because the parameters of an indexer may refer to type parameters of the declaring type, or of the types that contain it. The same goes for `IsValid` when validating the entire `PropertyContract` object. Therefore, these properties use `int.MaxValue` as the number of type parameters for the declaring type, and two methods are provided for when this count is known, with the same rules as for the `MethodContract` class:
++ `bool IsSignatureValidForDeclaringType(int declaringTypeGenericParameterCount)` transfers the call to `TryParsePropertySignature` with the provided `declaringTypeGenericParameterCount`. It does not test `declaringTypeGenericParameterCount` itself: if it is less than zero, `TryParsePropertySignature` throws `ArgumentOutOfRangeException`.
++ `bool IsValidForDeclaringType(int declaringTypeGenericParameterCount)` performs the same checks as the `IsValid` property except for using `IsSignatureValidForDeclaringType` to validate the `Signature` member. It tests `declaringTypeGenericParameterCount` first and throws `ArgumentOutOfRangeException` if it is less than zero.
+
+Note: a `null` value of `GetterContract` or `SetterContract` means that there is no contract for this accessor, so `IsGetterContractValid` and `IsSetterContractValid` return `true` for it. Otherwise, they validate the `MemberContract` object. Whether the property has the accessor is not known, and not checked. A property contract has at least one accessor contract: `IsValid` returns `false` if both `GetterContract` and `SetterContract` are `null`.
+
+Note: if `InheritDoc` is not `null`, the contract is inherited, and `IsValid` returns `false` unless each of `GetterContract` and `SetterContract` that is not `null` is equal to `MemberContract.Empty`. As for the `MethodContract` class, this applies when `InheritDoc` is equal to `FullMemberName.Empty`.
+
+Note: whether the property has a `set` or an `init` accessor is not represented in the data model, so there is nothing to validate.
 
 ### `TypeContract` Extension
 
@@ -165,16 +212,19 @@ Note about duplicates: they are allowed in the `Preconditions`, `Postconditions`
 | ------------- | ---- | ------- |
 | `IsSignatureValid` | `Boolean` | Validates member `Signature` of the `TypeContract` class using the `TryParseDeclaringTypeSignature` method. |
 | `IsMethodsValid` | `Boolean` | Validates member `Methods` of the `TypeContract` class (see note below). The empty list is valid. |
-| `IsValid` | `Boolean` | Validates the entire instance of the `TypeContract` class. |
+| `IsPropertiesValid` | `Boolean` | Validates member `Properties` of the `TypeContract` class (see note below). The empty list is valid. |
+| `IsValid` | `Boolean` | Validates the entire instance of the `TypeContract` class (see note below). |
 
-Note: `IsMethodsValid` is a special case. It calls `TryParseDeclaringTypeSignature` on the `Signature` member to obtain the total number of type parameters of the declaring type and of the types that contain it, `GenericParameterCount`. If `Signature` is valid, each item in `Methods` is validated using the `MethodContract.IsValidForDeclaringType` method with this number. Otherwise, each item is validated without this information, using the `MethodContract.IsValid` property. `TypeContract.IsValid` returns `false` if `Signature` is invalid, and therefore always validates items using `MethodContract.IsValidForDeclaringType`.
+Note: `IsMethodsValid` and `IsPropertiesValid` are special cases. They call `TryParseDeclaringTypeSignature` on the `Signature` member to obtain the total number of type parameters of the declaring type and of the types that contain it, `GenericParameterCount`. If `Signature` is valid, each item in `Methods` is validated using the `MethodContract.IsValidForDeclaringType` method with this number, and each item in `Properties` using the `PropertyContract.IsValidForDeclaringType` method. Otherwise, each item is validated without this information, using the `MethodContract.IsValid` or `PropertyContract.IsValid` property. `TypeContract.IsValid` returns `false` if `Signature` is invalid, and therefore always validates items using `MethodContract.IsValidForDeclaringType` and `PropertyContract.IsValidForDeclaringType`.
+
+Note: C# does not allow a method and a property, including an indexer, to have the same name in the same type, and the data model relies on this to identify a member with a `FullMemberName` object. Therefore, `IsValid` returns `false` if the identifier of a valid item of `Methods`, as returned by `TryParseMethodSignature`, is equal to the identifier of a valid item of `Properties`, as returned by `TryParsePropertySignature`, using ordinal string comparison. An explicit implementation name includes the name of the interface, so it is only equal to the identifier of an explicit implementation of a member of the same interface. Members whose names C# reserves for accessors, such as a method `get_Count` in a type with a property `Count`, are not checked.
 
 Note: `IsSignatureValid` can be used to check an instance of `TypeContract` in isolation, but, when part of a namespace contract, the namespace qualified name in the namespace contract and in the type signature must match. For this purpose two dedicated methods are provided:
 + `bool IsSignatureValidForNamespace(string namespaceQualifiedName)` calls `TryParseDeclaringTypeSignature`. It returns `false` if the call returns `false`, or if the provided namespace qualified name and the one parsed do not match, using ordinal string comparison. Otherwise it returns `true`. The method does not check if the `namespaceQualifiedName` parameter is a valid name.
 + `bool IsValidForNamespace(string namespaceQualifiedName)` performs the same checks as the `IsValid` property except for using `IsSignatureValidForNamespace` to validate the `Signature` member.
 + In both methods, `namespaceQualifiedName` must not be `null`, otherwise the method throws `ArgumentNullException`.
 
-Note about duplicates: the `Methods` collection must not contain two valid items with the same value (using ordinal string comparison) in the `Signature` member, otherwise the collection is invalid and `IsMethodsValid` returns `false`.
+Note about duplicates: the `Methods` collection must not contain two valid items with the same value (using ordinal string comparison) in the `Signature` member, otherwise the collection is invalid and `IsMethodsValid` returns `false`. The same applies to the `Properties` collection and `IsPropertiesValid`. In addition, the `Properties` collection must not contain two valid items with the same identifier, as returned by `TryParsePropertySignature`, unless both are indexers, otherwise `IsPropertiesValid` returns `false`: C# allows several indexers with the same name and different parameters, but not a property and another property or an indexer with the same name.
 
 ### `NamespaceContract` Extension
 
@@ -411,9 +461,61 @@ Note: the explicit implementation name of a method is never followed by a return
 
 Methods `ToMethodSignature` and `TryParseMethodSignature` are inverses of each other. Calling both methods in sequence for a valid method signature, with the same value of `declaringTypeGenericParameterCount`, returns the original value.
 
+### Property Signature
+
+In this section, "property" includes indexers, and the *identifier* of a property signature is its property identifier part, as defined in the *Property Signature* section of the [data model specification][data-model-spec]. It is one of:
++ A valid identifier, validated using the `IsValidIdentifier` method. For an indexer, it is `Item` or the name given with the `IndexerNameAttribute` attribute; the methods below do not check which.
++ An explicit implementation name, validated using the `TryParseExplicitImplementationName` method. See the [Explicit Implementation Name](#explicit-implementation-name) section.
+
+In particular, `#ctor` and `#cctor` are not valid property identifiers. A conversion operator identifier, such as `op_Implicit`, is a valid identifier, and is not followed by a return type in a property signature.
+
+A property signature has no number of type parameters, and its parameters are validated with zero as the number of type parameters of the method: they cannot refer to a type parameter with two backticks.
+
+`string ToPropertySignature(string identifier, ReadOnlySpan<string> parameters, int declaringTypeGenericParameterCount)` returns a property signature from an identifier and a collection of parameters, empty for a property that is not an indexer. The number of type parameters of the declaring type is not part of the signature; it is only used to validate `parameters`.
++ `identifier` must not be `null`, otherwise the method throws `ArgumentNullException`.
++ The identifier must be valid, as defined above, otherwise the method throws `ArgumentException`.
++ `declaringTypeGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
++ No element in `parameters` can be `null`, otherwise the method throws `ArgumentException`.
++ All elements in `parameters` must be valid parameters, otherwise the method throws `ArgumentException`. An element is valid if `TryParseParameter` returns `true` for it with the value of `declaringTypeGenericParameterCount` and zero as `methodGenericParameterCount`.
++ Condition: `StringFormatHelper.IsValidPropertySignature(identifier, parameters, declaringTypeGenericParameterCount)`.
++ If `parameters` is empty, the property signature is the identifier. Otherwise, it is the identifier followed by a left parenthesis, the parameters separated by commas, and a right parenthesis.
+
+`bool IsValidPropertySignature(string identifier, ReadOnlySpan<string> parameters, int declaringTypeGenericParameterCount)` returns `true` if the values are valid for `ToPropertySignature`, according to the rules above, otherwise it returns `false`.
++ `identifier` must not be `null`, otherwise the method throws `ArgumentNullException`.
++ `declaringTypeGenericParameterCount` must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
+
+`string ToPropertySignature((string Identifier, ImmutableArray<string> Parameters) parts, int declaringTypeGenericParameterCount)` is a shortcut to the method above that returns the same result after deconstructing `parts`, with `Parameters` passed as a span.
++ Condition: `StringFormatHelper.IsValidPropertySignature(parts.Identifier, parts.Parameters.AsSpan(), declaringTypeGenericParameterCount)`.
+
+`bool TryParsePropertySignature(string propertySignature, int declaringTypeGenericParameterCount, out (string Identifier, ImmutableArray<string> Parameters) parts)` gets an identifier and a collection of parameters from a property signature.
++ `propertySignature` must not be `null`, otherwise the method throws `ArgumentNullException`.
++ `declaringTypeGenericParameterCount` represents the total number of type parameters of the declaring type and of the types that contain it. It must be greater than or equal to zero, otherwise the method throws `ArgumentOutOfRangeException`.
++ The method returns `false` if the string is not a valid property signature, otherwise it returns `true` and fills `parts` with the parsed values.
++ The identifier ends before the first left parenthesis, or at the end of the string if there is none. The method returns `false` if the identifier is not valid, as defined above. As a result, the method returns `false` for a string with a number of type parameters or a return type, since a valid identifier, or the identifier at the end of an explicit implementation name, contains neither a backtick nor a tilde.
++ The method returns `false` if the string contains parentheses `()` but no parameters in `Parameters`.
++ Parameters are separated by the commas that are not between curly brackets or square brackets, as in a method signature.
++ A property signature is valid only if `TryParseParameter` returns `true` for each of its parameters, with the value of `declaringTypeGenericParameterCount` and zero as `methodGenericParameterCount`.
++ If the method returns `true`, `Parameters` is empty for a property that is not an indexer.
+
+Examples:
+
+| Property signature | `Identifier` | `Parameters` |
+| ------------------ | ------------ | ------------ |
+| `Count` | `Count` | None |
+| `Item(System.Int32)` | `Item` | `System.Int32` |
+| ```Item(`0,System.String[])``` | `Item` | `` `0``, `System.String[]` |
+| `System#Collections#ICollection#Count` | `System#Collections#ICollection#Count` | None |
+| `System#Collections#IList#Item(System.Int32)` | `System#Collections#IList#Item` | `System.Int32` |
+
+In the third example, `declaringTypeGenericParameterCount` must be at least 1.
+
+Note: except when its identifier is a conversion operator identifier, a valid property signature is also a valid method signature for the same value of `declaringTypeGenericParameterCount`, with the same identifier and parameters, no type parameters and no return type. The converse is not true: for instance, `#ctor` and ```Run``1``` are valid method signatures but not valid property signatures. Whether a signature names a method or a property is known from the object that contains it, as specified in the data model.
+
+Methods `ToPropertySignature` and `TryParsePropertySignature` are inverses of each other. Calling both methods in sequence for a valid property signature, with the same value of `declaringTypeGenericParameterCount`, returns the original value.
+
 ### Explicit Implementation Name
 
-An explicit implementation name, as defined in the *Explicit Interface Implementations* section of the [data model specification][data-model-spec], is the name of an implemented interface, followed by a number sign (`#`) and the identifier of the implemented method. The interface name uses its own encoding, called the *interface encoding* below, which differs from that of parameter types.
+An explicit implementation name, as defined in the *Explicit Interface Implementations* section of the [data model specification][data-model-spec], is the name of an implemented interface, followed by a number sign (`#`) and the identifier of the implemented method or property. For an indexer, this identifier is its name, as specified in the [Property Signature](#property-signature) section. The interface name uses its own encoding, called the *interface encoding* below, which differs from that of parameter types.
 
 `bool IsValidInterfaceName(string interfaceName)` returns `true` if the string is a valid interface name in the interface encoding, otherwise it returns `false`.
 + `interfaceName` must not be `null`, otherwise the method throws `ArgumentNullException`.
@@ -429,7 +531,7 @@ A string is a valid type in the interface encoding if it is a base type followed
 
 Note: the data model does not check whether the type before a question mark is a value type. Neither does this method: for instance, `System#IEquatable{System#String?}` is a valid interface name.
 
-`string ToExplicitImplementationName(string interfaceName, string identifier)` returns an explicit implementation name from an interface name and a method identifier.
+`string ToExplicitImplementationName(string interfaceName, string identifier)` returns an explicit implementation name from an interface name and a method or property identifier.
 + `interfaceName` and `identifier` must not be `null`, otherwise the method throws `ArgumentNullException`.
 + `interfaceName` must be a valid interface name (validated using the `IsValidInterfaceName` method), otherwise the method throws `ArgumentException`.
 + The identifier must be a valid identifier (validated using the `IsValidIdentifier` method), otherwise the method throws `ArgumentException`.
@@ -437,7 +539,7 @@ Note: the data model does not check whether the type before a question mark is a
 
 `string ToExplicitImplementationName((string InterfaceName, string Identifier) parts)` is a shortcut to the method above that returns the same result after deconstructing `parts`.
 
-`bool TryParseExplicitImplementationName(string explicitImplementationName, out (string InterfaceName, string Identifier) parts)` gets an interface name and a method identifier from an explicit implementation name.
+`bool TryParseExplicitImplementationName(string explicitImplementationName, out (string InterfaceName, string Identifier) parts)` gets an interface name and a method or property identifier from an explicit implementation name.
 + `explicitImplementationName` must not be `null`, otherwise the method throws `ArgumentNullException`.
 + The method locates the last number sign in the string. If none is found, the method returns `false`, otherwise it splits the string around that number sign: the left part is the interface name, and the right part is the identifier.
 + The method returns `false` if the interface name is not valid (validated using the `IsValidInterfaceName` method), or if the identifier is not a valid identifier (validated using the `IsValidIdentifier` method). Otherwise it returns `true` and fills `parts` with these values.
@@ -604,48 +706,50 @@ Methods `ToArrayParameterType` (the tuple version) and `TryParseArrayParameterTy
 + If the method whose name begins with `To` returns a string for given arguments, the corresponding method whose name begins with `TryParse`, called with that string and the same values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, returns `true` and the original element type and, for an array, rank.
 + If the method whose name begins with `TryParse` returns `true` for a string and given values of `declaringTypeGenericParameterCount` and `methodGenericParameterCount`, the corresponding method whose name begins with `To`, called with the parsed values and the same counts, returns the original string.
 
-### Full Method Signature
+### Full Member Signature
 
-Methods in this section are not used by the extensions, but are useful to create or parse a full method signature.
+Methods in this section are not used by the extensions, but are useful to create or parse a full member signature.
 
-Given a `FullMethodName` object, the full method signature is a string, made from `Namespace`, followed by a dot, followed by `TypeName`, followed by a dot, followed by `Signature`.
+Given a `FullMemberName` object, the full member signature is a string, made from `Namespace`, followed by a dot, followed by `TypeName`, followed by a dot, followed by `Signature`. `Signature` is a method signature or a property signature (see the [Property Signature](#property-signature) section).
 
-`string ToFullMethodSignature(FullMethodName fullMethodName)` returns a full method signature from a `FullMethodName` object.
+`string ToFullMemberSignature(FullMemberName fullMemberName)` returns a full member signature from a `FullMemberName` object.
 
-`fullMethodName` must not be `null`, otherwise the method throws `ArgumentNullException`.
+`fullMemberName` must not be `null`, otherwise the method throws `ArgumentNullException`.
 
-`fullMethodName.IsValid` must return `true`, otherwise the method throws `ArgumentException`.
+`fullMemberName.IsValid` must return `true`, otherwise the method throws `ArgumentException`.
 
-`bool TryParseFullMethodSignature(string fullMethodSignature, out FullMethodName fullMethodName)` gets a `FullMethodName` object from a full method signature.
+`bool TryParseFullMemberSignature(string fullMemberSignature, out FullMemberName fullMemberName)` gets a `FullMemberName` object from a full member signature.
 
-`fullMethodSignature` must not be `null`, otherwise the method throws `ArgumentNullException`.
+`fullMemberSignature` must not be `null`, otherwise the method throws `ArgumentNullException`.
 
-This method locates the last dot in `fullMethodSignature` before the first left parenthesis or tilde (`~`), whichever comes first, or the last dot if the string contains neither. If no such dot is found, the method returns `false`, otherwise it splits the string around that dot:
+This method locates the last dot in `fullMemberSignature` before the first left parenthesis or tilde (`~`), whichever comes first, or the last dot if the string contains neither. If no such dot is found, the method returns `false`, otherwise it splits the string around that dot:
 + The left part is called the full type name.
-+ The right part is called the method signature.
++ The right part is called the member signature.
 
-Note: the method identifier part of a method signature never contains a dot, even for an explicit implementation of an interface method, whose name uses number signs (`#`) instead. The dots after the first left parenthesis or tilde belong to parameter types or to a return type.
+Note: the identifier part of a method or property signature never contains a dot, even for an explicit implementation of an interface member, whose name uses number signs (`#`) instead. The dots after the first left parenthesis or tilde belong to parameter types or to a return type.
 
 The full type name is then divided with the namespace split, as specified in the [Full Type Name](#full-type-name) section. The method returns `false` if the split fails, otherwise:
 + The left part is called the namespace name. This string is checked with `TryParseNamespaceQualifiedName`. The method returns `false` if the check fails.
 + The right part is called the type name. This string is checked with `TryParseTypeName`. The method returns `false` if the check fails, otherwise the value in `GenericParameterCount`, the total number of type parameters, is reused below.
 
-Then the method signature is checked with `TryParseMethodSignature` with the `declaringTypeGenericParameterCount` parameter set to the value of `GenericParameterCount` that was returned from `TryParseTypeName`. The method returns `false` if the check fails, otherwise it returns `true`.
+Then the member signature is checked with `TryParseMethodSignature` and, if this check fails, with `TryParsePropertySignature`, with the `declaringTypeGenericParameterCount` parameter set to the value of `GenericParameterCount` that was returned from `TryParseTypeName`. The method returns `false` if both checks fail, otherwise it returns `true`.
 
-When the method returns `true` the `FullMethodName` object is initialized as follows:
+When the method returns `true` the `FullMemberName` object is initialized as follows:
 + `Namespace` is set to the namespace name.
 + `TypeName` is set to the type name.
-+ `Signature` is set to the method signature.
++ `Signature` is set to the member signature.
 
-When the method returns `false` the `fullMethodName` parameter is initialized with all members set to the empty string.
+When the method returns `false` the `fullMemberName` parameter is initialized with all members set to the empty string.
 
-Example: in ``System.Collections.Generic.List`1.Add(`0)`` the namespace name is `System.Collections.Generic`, the type name is ``List`1`` and the method signature is ``Add(`0)``. The value of `GenericParameterCount` returned by `TryParseTypeName` is 1.
+Example: in ``System.Collections.Generic.List`1.Add(`0)`` the namespace name is `System.Collections.Generic`, the type name is ``List`1`` and the member signature is ``Add(`0)``. The value of `GenericParameterCount` returned by `TryParseTypeName` is 1.
 
-Example: in ``Ns.Outer`1.Inner`1.Run``1(`0,`1,``0)`` the namespace name is `Ns`, the type name is ``Outer`1.Inner`1`` and the method signature is ``Run``1(`0,`1,``0)``. The value of `GenericParameterCount` returned by `TryParseTypeName` is 2, so `` `1`` is a valid index.
+Example: in ``Ns.Outer`1.Inner`1.Run``1(`0,`1,``0)`` the namespace name is `Ns`, the type name is ``Outer`1.Inner`1`` and the member signature is ``Run``1(`0,`1,``0)``. The value of `GenericParameterCount` returned by `TryParseTypeName` is 2, so `` `1`` is a valid index.
 
-Methods `ToFullMethodSignature` and `TryParseFullMethodSignature` are inverses of each other:
-+ For a `FullMethodName` object whose `IsValid` is `true`, `TryParseFullMethodSignature` called on the result of `ToFullMethodSignature` returns `true` and an object with the same `Namespace`, `TypeName` and `Signature` values.
-+ For a string for which `TryParseFullMethodSignature` returns `true`, `ToFullMethodSignature` called on the resulting object returns the original string.
+Example: in ``System.Collections.Generic.List`1.Item(System.Int32)`` the namespace name is `System.Collections.Generic`, the type name is ``List`1`` and the member signature is `Item(System.Int32)`, the signature of an indexer. In `Ns.Money.op_Implicit`, the member signature is `op_Implicit`, which is only valid as a property signature.
+
+Methods `ToFullMemberSignature` and `TryParseFullMemberSignature` are inverses of each other:
++ For a `FullMemberName` object whose `IsValid` is `true`, `TryParseFullMemberSignature` called on the result of `ToFullMemberSignature` returns `true` and an object with the same `Namespace`, `TypeName` and `Signature` values.
++ For a string for which `TryParseFullMemberSignature` returns `true`, `ToFullMemberSignature` called on the resulting object returns the original string.
 
 ### Nesting Depth Limit
 
@@ -665,12 +769,12 @@ The same definition applies to a type in the interface encoding (see the [Explic
 A parameter type whose nesting depth is greater than `MaxNestingDepth` is not valid (a nesting depth equal to `MaxNestingDepth` is accepted), even though it follows the format described in the data model specification. As a consequence:
 + `TryParseParameterType`, `TryParseArrayParameterType` and `TryParsePointerParameterType` return `false` for such a parameter type.
 + `TryParseParameter` returns `false` for a parameter that contains such a parameter type. The at sign of a parameter passed by reference does not count as a nesting level.
-+ `TryParseMethodSignature` and `TryParseFullMethodSignature` return `false` for a string that contains such a parameter type, in a parameter, in the return type, or in the interface name of an explicit implementation name. The parentheses of a method signature do not count as a nesting level: the limit applies to each parameter, to the return type, and to the interface name separately.
++ `TryParseMethodSignature`, `TryParsePropertySignature` and `TryParseFullMemberSignature` return `false` for a string that contains such a parameter type, in a parameter, in the return type, or in the interface name of an explicit implementation name. The parentheses of a method or property signature do not count as a nesting level: the limit applies to each parameter, to the return type, and to the interface name separately.
 + `IsValidInterfaceName` and `TryParseExplicitImplementationName` return `false`, and `ToExplicitImplementationName` throws `ArgumentException`, for an interface name whose nesting depth exceeds `MaxNestingDepth`.
-+ `ToParameterType` and `ToMethodSignature` throw `ArgumentException` if one of the elements of `parameters`, a type argument of one of the elements of `segments`, or `returnType`, is or contains such a parameter type, as for any other invalid element. `ToParameter`, `ToArrayParameterType` and `ToPointerParameterType` throw `ArgumentException` if their parameter type argument is such a parameter type.
++ `ToParameterType`, `ToMethodSignature` and `ToPropertySignature` throw `ArgumentException` if one of the elements of `parameters`, a type argument of one of the elements of `segments`, or `returnType`, is or contains such a parameter type, as for any other invalid element. `ToParameter`, `ToArrayParameterType` and `ToPointerParameterType` throw `ArgumentException` if their parameter type argument is such a parameter type.
 + `ToParameterType`, `ToArrayParameterType` and `ToPointerParameterType` throw `ArgumentException` if the parameter type they would return is such a parameter type. This happens when one of the type arguments, or the element type, has a nesting depth equal to `MaxNestingDepth`: it is valid, but the result has one more level.
-+ `ToFullMethodSignature` throws `ArgumentException` if the `Signature` member of `fullMethodName` contains such a parameter type, since `IsValid` returns `false`.
-+ All extension properties and methods that validate a method signature consider it invalid.
++ `ToFullMemberSignature` throws `ArgumentException` if the `Signature` member of `fullMemberName` contains such a parameter type, since `IsValid` returns `false`.
++ All extension properties and methods that validate a method or property signature consider it invalid.
 
 Methods that build a string and methods that parse it remain inverses of each other, since they apply the same limit.
 
@@ -683,10 +787,10 @@ The data model does not limit the number of dimensions of a multidimensional arr
 An array type whose rank is greater than the maximum rank is not valid (a rank equal to the maximum rank is accepted), even though it follows the format described in the data model specification. As with the nesting depth limit, this applies wherever such an array type appears, including in a type argument, in the element type of another array or pointer type, in the return type of a conversion operator, and in the interface encoding, where the rank of an array is the number of commas in its suffix plus one. As a consequence:
 + `TryParseParameterType`, `TryParseArrayParameterType`, `TryParsePointerParameterType` and `TryParseParameter` return `false` for a string that contains such an array type.
 + `IsValidInterfaceName` and `TryParseExplicitImplementationName` return `false` for a string that contains such an array type.
-+ `TryParseMethodSignature` and `TryParseFullMethodSignature` return `false` for a string that contains such an array type.
++ `TryParseMethodSignature`, `TryParsePropertySignature` and `TryParseFullMemberSignature` return `false` for a string that contains such an array type.
 + `ToArrayParameterType` throws `ArgumentOutOfRangeException` if `rank` is greater than the maximum rank.
 + The methods whose name begins with `To` throw `ArgumentException` if one of their parameter type or parameter arguments contains such an array type, as for any other invalid argument.
-+ All extension properties and methods that validate a method signature consider it invalid.
++ All extension properties and methods that validate a method or property signature consider it invalid.
 
 ### Declaring Type Signature
 
