@@ -44,7 +44,7 @@ To implement these extensions, refer to the data model specification document, w
 
 ### Versioning
 
-This is the specification of version 4.0 of the data model extensions. It references version 3.0 of the [data model][data-model-spec].
+This is the specification of version 4.1 of the data model extensions. It references version 4.0 of the [data model][data-model-spec].
 
 Version 1.2 extends `MethodContract.IsInheritDocValid`, which now also accepts `FullMethodName.Empty` as the value of `InheritDoc` (see the [`MethodContract` Extension](#methodcontract-extension) section). Objects that were valid in version 1.1 are still valid.
 
@@ -88,6 +88,12 @@ It changes the following members, which breaks compatibility:
 + `TypeContract.IsValid` and `TypeContract.IsValidForNamespace` also check the `Properties` member, and return `false` if two members of the type have the same name where C# does not allow it (see the [`TypeContract` Extension](#typecontract-extension) section).
 
 Strings that were valid in version 3.0 are still valid, and methods return the same results for them. A `TypeContract` object that was valid in version 3.0 is still valid, since its `Properties` member is empty.
+
+Version 4.1 supports version 4.0 of the data model: type invariants, held in the `Invariants` member of a `TypeContract` object. It adds:
++ The [`Invariant` Extension](#invariant-extension).
++ The `IsInvariantsValid` property of the [`TypeContract` Extension](#typecontract-extension). `TypeContract.IsValid` and `TypeContract.IsValidForNamespace` now also check it, and so does the validation of the `NamespaceContract` and `AssemblyContract` objects that contain the type.
+
+Existing members keep their signature. Strings and objects that were valid in version 4.0 are still valid, and methods return the same results for them. In particular, a `TypeContract` object that was valid in version 4.0 is still valid, since its `Invariants` member is empty.
 
 The version number of this specification isn't tied to the version number of the data model. If the data model changes, but the result is not observable as a change in extensions, the version number of the data model extensions stays the same. Updating the referenced version alone does not change the version of this specification.
 
@@ -145,6 +151,20 @@ Note: since there is no requirement on the content of the `Description` member, 
 Note: `IsSourceValid` returns `true` for `ConditionSource.Inferred`, which the data model considers valid for a postcondition even though it does not occur in practice.
 
 Note: the condition can only be validated in the more general context of the program that uses it. Instead of trying to validate only part of it -- whether it is syntactically correct for instance -- we leave that to analyzers and compilers. However, if `IsConditionEmpty` is `true`, then the instance is invalid.
+
+Note: since there is no requirement on the content of the `Description` member, there is no associated validation property.
+
+### `Invariant` Extension
+
+| Property Name | Type | Comment |
+| ------------- | ---- | ------- |
+| `IsConditionEmpty` | `Boolean` | Checks whether member `Condition` of the `Invariant` class is the empty string. |
+| `IsSourceValid` | `Boolean` | Validates member `Source` of the `Invariant` class, as for the `Precondition` class. |
+| `IsValid` | `Boolean` | Validates the entire instance of the `Invariant` class. |
+
+Note: `IsSourceValid` returns `true` for any value of the `ConditionSource` enum, including `Inferred`: the data model does not restrict the source of an invariant.
+
+Note: the condition can only be validated in the more general context of the program that uses it, such as the members of the declaring type it refers to. Instead of trying to validate only part of it -- whether it is syntactically correct for instance -- we leave that to analyzers and compilers. However, if `IsConditionEmpty` is `true`, then the instance is invalid. As a result, `IsValid` returns `false` for `Invariant.Empty`.
 
 Note: since there is no requirement on the content of the `Description` member, there is no associated validation property.
 
@@ -211,6 +231,7 @@ Note: whether the property has a `set` or an `init` accessor is not represented 
 | Property Name | Type | Comment |
 | ------------- | ---- | ------- |
 | `IsSignatureValid` | `Boolean` | Validates member `Signature` of the `TypeContract` class using the `TryParseDeclaringTypeSignature` method. |
+| `IsInvariantsValid` | `Boolean` | Validates member `Invariants` of the `TypeContract` class. The empty list is valid. |
 | `IsMethodsValid` | `Boolean` | Validates member `Methods` of the `TypeContract` class (see note below). The empty list is valid. |
 | `IsPropertiesValid` | `Boolean` | Validates member `Properties` of the `TypeContract` class (see note below). The empty list is valid. |
 | `IsValid` | `Boolean` | Validates the entire instance of the `TypeContract` class (see note below). |
@@ -224,7 +245,7 @@ Note: `IsSignatureValid` can be used to check an instance of `TypeContract` in i
 + `bool IsValidForNamespace(string namespaceQualifiedName)` performs the same checks as the `IsValid` property except for using `IsSignatureValidForNamespace` to validate the `Signature` member.
 + In both methods, `namespaceQualifiedName` must not be `null`, otherwise the method throws `ArgumentNullException`.
 
-Note about duplicates: the `Methods` collection must not contain two valid items with the same value (using ordinal string comparison) in the `Signature` member, otherwise the collection is invalid and `IsMethodsValid` returns `false`. The same applies to the `Properties` collection and `IsPropertiesValid`. In addition, the `Properties` collection must not contain two valid items with the same identifier, as returned by `TryParsePropertySignature`, unless both are indexers, otherwise `IsPropertiesValid` returns `false`: C# allows several indexers with the same name and different parameters, but not a property and another property or an indexer with the same name.
+Note about duplicates: they are allowed in the `Invariants` member, as in the `Preconditions` and `Postconditions` members of a `MemberContract` object. The `Methods` collection must not contain two valid items with the same value (using ordinal string comparison) in the `Signature` member, otherwise the collection is invalid and `IsMethodsValid` returns `false`. The same applies to the `Properties` collection and `IsPropertiesValid`. In addition, the `Properties` collection must not contain two valid items with the same identifier, as returned by `TryParsePropertySignature`, unless both are indexers, otherwise `IsPropertiesValid` returns `false`: C# allows several indexers with the same name and different parameters, but not a property and another property or an indexer with the same name.
 
 ### `NamespaceContract` Extension
 

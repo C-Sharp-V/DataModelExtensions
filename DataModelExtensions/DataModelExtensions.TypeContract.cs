@@ -24,6 +24,12 @@ public static partial class DataModelExtensions
             => StringFormatHelper.TryParseDeclaringTypeSignature(typeContract.Signature, out _);
 
         /// <summary>
+        /// Gets a value indicating whether the <see cref="TypeContract.Invariants"/> member is valid.
+        /// </summary>
+        public bool IsInvariantsValid
+            => typeContract.Invariants.All(p => p.IsValid);
+
+        /// <summary>
         /// Gets a value indicating whether the <see cref="TypeContract.Methods"/> member is valid.
         /// </summary>
         public bool IsMethodsValid
@@ -47,6 +53,7 @@ public static partial class DataModelExtensions
         /// </summary>
         public bool IsValid
             => StringFormatHelper.TryParseDeclaringTypeSignature(typeContract.Signature, out (string NamespaceQualifiedName, ImmutableArray<TypeSegment> Segments, int GenericParameterCount) Parts) &&
+               typeContract.IsInvariantsValid &&
                IsMethodsValidForDeclaringType(typeContract, Parts.GenericParameterCount) &&
                HasNoDuplicateMethods(typeContract) &&
                IsPropertiesValidForDeclaringType(typeContract, Parts.GenericParameterCount) &&

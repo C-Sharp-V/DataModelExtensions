@@ -59,6 +59,9 @@ internal static class Sample
     public static Postcondition CreatePostcondition(string condition = "result >= 0")
         => new(condition, "The result is not negative.", ConditionSource.Manual);
 
+    public static Invariant CreateInvariant(string condition = "MaxValue > 0")
+        => new(condition, "The maximum value is positive.", ConditionSource.Manual);
+
     public static MemberContract CreateMemberContract()
         => new([CreatePrecondition()], [CreatePostcondition()], [CreateFullTypeName()], NoThrow: false);
 
@@ -75,10 +78,10 @@ internal static class Sample
         => new(PropertySignature, CreateFullMemberName(PropertySignature), MemberContract.Empty, MemberContract.Empty);
 
     public static TypeContract CreateTypeContract(string signature = TypeSignature)
-        => new(signature, [CreateMethodContract()], [CreatePropertyContract()]);
+        => new(signature, [CreateInvariant()], [CreateMethodContract()], [CreatePropertyContract()]);
 
     public static TypeContract CreateGenericTypeContract()
-        => new(GenericTypeSignature, [CreateMethodContract(DeclaringTypeParameterMethodSignature)], [CreatePropertyContract(DeclaringTypeParameterIndexerSignature)]);
+        => new(GenericTypeSignature, [CreateInvariant()], [CreateMethodContract(DeclaringTypeParameterMethodSignature)], [CreatePropertyContract(DeclaringTypeParameterIndexerSignature)]);
 
     public static NamespaceContract CreateNamespaceContract(string @namespace = Namespace)
         => new(@namespace, [CreateTypeContract()]);

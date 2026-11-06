@@ -27,12 +27,16 @@ internal class NamespaceContractExtensionTest
         NamespaceContract InvalidSignature = Sample.CreateNamespaceContract() with { Types = [Other, Sample.CreateTypeContract(Sample.Invalid)] };
         TypeContract InvalidMethodType = Sample.CreateTypeContract() with { Methods = [Sample.CreateMethodContract(Sample.Invalid)] };
         NamespaceContract InvalidMethod = Sample.CreateNamespaceContract() with { Types = [Other, InvalidMethodType] };
+        TypeContract InvalidInvariantType = Sample.CreateTypeContract() with { Invariants = [Sample.CreateInvariant(string.Empty)] };
+        NamespaceContract InvalidInvariant = Sample.CreateNamespaceContract() with { Types = [Other, InvalidInvariantType] };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Empty.IsTypesValid, Is.True);
         Assert.That(Valid.IsTypesValid, Is.True);
         Assert.That(InvalidSignature.IsTypesValid, Is.False);
         Assert.That(InvalidMethod.IsTypesValid, Is.False);
+        Assert.That(InvalidInvariant.IsTypesValid, Is.False);
+        Assert.That(InvalidInvariant.IsValid, Is.False);
     }
 
     [Test]

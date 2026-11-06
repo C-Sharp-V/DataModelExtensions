@@ -25,6 +25,45 @@ internal class TypeContractExtensionTest
         => Assert.That(Sample.CreateTypeContract(string.Empty).IsSignatureValid, Is.False);
 
     [Test]
+    public void TestIsInvariantsValid()
+    {
+        TypeContract Empty = Sample.CreateTypeContract() with { Invariants = [] };
+        TypeContract Valid = Sample.CreateTypeContract() with { Invariants = [Sample.CreateInvariant(), Sample.CreateInvariant("MinValue < 0")] };
+        TypeContract Invalid = Sample.CreateTypeContract() with { Invariants = [Sample.CreateInvariant(), Sample.CreateInvariant(string.Empty)] };
+        TypeContract InvalidSource = Sample.CreateTypeContract() with { Invariants = [Sample.CreateInvariant() with { Source = (ConditionSource)3 }] };
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Empty.IsInvariantsValid, Is.True);
+        Assert.That(Valid.IsInvariantsValid, Is.True);
+        Assert.That(Invalid.IsInvariantsValid, Is.False);
+        Assert.That(InvalidSource.IsInvariantsValid, Is.False);
+    }
+
+    [Test]
+    public void TestIsInvariantsValidDuplicates()
+    {
+        Invariant Item = Sample.CreateInvariant();
+        TypeContract Identical = Sample.CreateTypeContract() with { Invariants = [Item, Item] };
+        TypeContract SameConditionOnly = Sample.CreateTypeContract() with { Invariants = [Item, Item with { Description = string.Empty }] };
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Identical.IsInvariantsValid, Is.True);
+        Assert.That(Identical.IsValid, Is.True);
+        Assert.That(SameConditionOnly.IsInvariantsValid, Is.True);
+        Assert.That(SameConditionOnly.IsValid, Is.True);
+    }
+
+    [Test]
+    public void TestIsInvariantsValidInvalidSignature()
+    {
+        TypeContract Instance = Sample.CreateTypeContract(Sample.Invalid);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Instance.IsInvariantsValid, Is.True);
+        Assert.That(Instance.IsValid, Is.False);
+    }
+
+    [Test]
     public void TestIsMethodsValid()
     {
         TypeContract Empty = Sample.CreateTypeContract() with { Methods = [] };
@@ -41,8 +80,8 @@ internal class TypeContractExtensionTest
     public void TestIsMethodsValidUsesSignatureCount()
     {
         MethodContract Method = Sample.CreateMethodContract(Sample.DeclaringTypeParameterMethodSignature);
-        TypeContract Generic = new(Sample.GenericTypeSignature, [Method], []);
-        TypeContract NotGeneric = new(Sample.TypeSignature, [Method], []);
+        TypeContract Generic = new(Sample.GenericTypeSignature, [], [Method], []);
+        TypeContract NotGeneric = new(Sample.TypeSignature, [], [Method], []);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Method.IsValid, Is.True);
@@ -54,9 +93,9 @@ internal class TypeContractExtensionTest
     public void TestIsMethodsValidUsesTotalSignatureCount()
     {
         MethodContract Method = Sample.CreateMethodContract("Run(`1)");
-        TypeContract Nested = new("Ns.Outer`1.Inner`1", [Method], []);
-        TypeContract NestedDeeper = new("Ns.Outer`1.Inner`1.Deepest", [Method], []);
-        TypeContract NotNested = new("Ns.Inner`1", [Method], []);
+        TypeContract Nested = new("Ns.Outer`1.Inner`1", [], [Method], []);
+        TypeContract NestedDeeper = new("Ns.Outer`1.Inner`1.Deepest", [], [Method], []);
+        TypeContract NotNested = new("Ns.Inner`1", [], [Method], []);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Method.IsValid, Is.True);
@@ -71,9 +110,9 @@ internal class TypeContractExtensionTest
     public void TestIsMethodsValidInvalidSignature()
     {
         MethodContract Method = Sample.CreateMethodContract(Sample.DeclaringTypeParameterMethodSignature);
-        TypeContract WithValidMethod = new(Sample.Invalid, [Method], []);
-        TypeContract WithInvalidMethod = new(Sample.Invalid, [Sample.CreateMethodContract(Sample.Invalid)], []);
-        TypeContract WithValidAndInvalidMethod = new(Sample.Invalid, [Method, Sample.CreateMethodContract(Sample.Invalid)], []);
+        TypeContract WithValidMethod = new(Sample.Invalid, [], [Method], []);
+        TypeContract WithInvalidMethod = new(Sample.Invalid, [], [Sample.CreateMethodContract(Sample.Invalid)], []);
+        TypeContract WithValidAndInvalidMethod = new(Sample.Invalid, [], [Method, Sample.CreateMethodContract(Sample.Invalid)], []);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(WithValidMethod.IsMethodsValid, Is.True);
@@ -105,7 +144,7 @@ internal class TypeContractExtensionTest
     public void TestIsMethodsValidDuplicatesUsesSignatureCount()
     {
         MethodContract Method = Sample.CreateMethodContract(Sample.DeclaringTypeParameterMethodSignature);
-        TypeContract Generic = new(Sample.GenericTypeSignature, [Method, Method], []);
+        TypeContract Generic = new(Sample.GenericTypeSignature, [], [Method, Method], []);
 
         Assert.That(Generic.IsMethodsValid, Is.False);
     }
@@ -114,7 +153,7 @@ internal class TypeContractExtensionTest
     public void TestIsMethodsValidDuplicatesInvalidSignature()
     {
         MethodContract Method = Sample.CreateMethodContract(Sample.DeclaringTypeParameterMethodSignature);
-        TypeContract Duplicates = new(Sample.Invalid, [Method, Method], []);
+        TypeContract Duplicates = new(Sample.Invalid, [], [Method, Method], []);
 
         Assert.That(Duplicates.IsMethodsValid, Is.False);
     }
@@ -149,9 +188,9 @@ internal class TypeContractExtensionTest
     public void TestIsPropertiesValidUsesSignatureCount()
     {
         PropertyContract Property = Sample.CreatePropertyContract(Sample.DeclaringTypeParameterIndexerSignature);
-        TypeContract Generic = new(Sample.GenericTypeSignature, [], [Property]);
-        TypeContract NotGeneric = new(Sample.TypeSignature, [], [Property]);
-        TypeContract Nested = new("Ns.Outer`1.Inner`1", [], [Sample.CreatePropertyContract("Item(`1)")]);
+        TypeContract Generic = new(Sample.GenericTypeSignature, [], [], [Property]);
+        TypeContract NotGeneric = new(Sample.TypeSignature, [], [], [Property]);
+        TypeContract Nested = new("Ns.Outer`1.Inner`1", [], [], [Sample.CreatePropertyContract("Item(`1)")]);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Property.IsValid, Is.True);
@@ -165,10 +204,10 @@ internal class TypeContractExtensionTest
     public void TestIsPropertiesValidInvalidSignature()
     {
         PropertyContract Property = Sample.CreatePropertyContract(Sample.DeclaringTypeParameterIndexerSignature);
-        TypeContract WithValidProperty = new(Sample.Invalid, [], [Property]);
-        TypeContract WithInvalidProperty = new(Sample.Invalid, [], [Property, Sample.CreatePropertyContract(Sample.Invalid)]);
-        TypeContract WithDuplicates = new(Sample.Invalid, [], [Property, Property]);
-        TypeContract WithNameConflict = new(Sample.Invalid, [], [Sample.CreatePropertyContract("Item"), Property]);
+        TypeContract WithValidProperty = new(Sample.Invalid, [], [], [Property]);
+        TypeContract WithInvalidProperty = new(Sample.Invalid, [], [], [Property, Sample.CreatePropertyContract(Sample.Invalid)]);
+        TypeContract WithDuplicates = new(Sample.Invalid, [], [], [Property, Property]);
+        TypeContract WithNameConflict = new(Sample.Invalid, [], [], [Sample.CreatePropertyContract("Item"), Property]);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(WithValidProperty.IsPropertiesValid, Is.True);
@@ -239,6 +278,8 @@ internal class TypeContractExtensionTest
         TypeContract NoMethod = Sample.CreateTypeContract() with { Methods = [] };
         TypeContract NoProperty = Sample.CreateTypeContract() with { Properties = [] };
         TypeContract NoMember = Sample.CreateTypeContract() with { Methods = [], Properties = [] };
+        TypeContract NoInvariant = Sample.CreateTypeContract() with { Invariants = [] };
+        TypeContract NoContent = Sample.CreateTypeContract() with { Invariants = [], Methods = [], Properties = [] };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(NotGeneric.IsValid, Is.True);
@@ -246,6 +287,8 @@ internal class TypeContractExtensionTest
         Assert.That(NoMethod.IsValid, Is.True);
         Assert.That(NoProperty.IsValid, Is.True);
         Assert.That(NoMember.IsValid, Is.True);
+        Assert.That(NoInvariant.IsValid, Is.True);
+        Assert.That(NoContent.IsValid, Is.True);
     }
 
     [Test]
@@ -256,8 +299,13 @@ internal class TypeContractExtensionTest
         TypeContract MethodOutOfRange = Sample.CreateTypeContract() with { Methods = [Sample.CreateMethodContract(Sample.DeclaringTypeParameterMethodSignature)] };
         TypeContract InvalidProperty = Sample.CreateTypeContract() with { Properties = [Sample.CreatePropertyContract(Sample.Invalid)] };
         TypeContract PropertyOutOfRange = Sample.CreateTypeContract() with { Properties = [Sample.CreatePropertyContract(Sample.DeclaringTypeParameterIndexerSignature)] };
+        TypeContract InvalidInvariant = Sample.CreateTypeContract() with { Invariants = [Sample.CreateInvariant(string.Empty)] };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(InvalidInvariant.IsSignatureValid, Is.True);
+        Assert.That(InvalidInvariant.IsMethodsValid, Is.True);
+        Assert.That(InvalidInvariant.IsPropertiesValid, Is.True);
+        Assert.That(InvalidInvariant.IsValid, Is.False);
         Assert.That(InvalidSignature.IsMethodsValid, Is.True);
         Assert.That(InvalidSignature.IsPropertiesValid, Is.True);
         Assert.That(InvalidSignature.IsValid, Is.False);
@@ -334,9 +382,12 @@ internal class TypeContractExtensionTest
         TypeContract InvalidSignature = Sample.CreateTypeContract(Sample.Invalid);
         TypeContract InvalidMethod = Sample.CreateTypeContract() with { Methods = [Sample.CreateMethodContract(Sample.Invalid)] };
         TypeContract MethodOutOfRange = Sample.CreateTypeContract() with { Methods = [Sample.CreateMethodContract(Sample.DeclaringTypeParameterMethodSignature)] };
+        TypeContract InvalidInvariant = Sample.CreateTypeContract() with { Invariants = [Sample.CreateInvariant(string.Empty)] };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(InvalidSignature.IsValidForNamespace(Sample.Namespace), Is.False);
+        Assert.That(InvalidInvariant.IsSignatureValidForNamespace(Sample.Namespace), Is.True);
+        Assert.That(InvalidInvariant.IsValidForNamespace(Sample.Namespace), Is.False);
         Assert.That(InvalidMethod.IsSignatureValidForNamespace(Sample.Namespace), Is.True);
         Assert.That(InvalidMethod.IsValidForNamespace(Sample.Namespace), Is.False);
         Assert.That(MethodOutOfRange.IsSignatureValidForNamespace(Sample.Namespace), Is.True);
