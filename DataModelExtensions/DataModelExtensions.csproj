@@ -8,15 +8,15 @@
 
         <AssemblyName>CSharpV.DataModelExtensions</AssemblyName>
         <RootNamespace>CSharpV.Models</RootNamespace>
-        <Version>4.1.0</Version>
+        <Version>4.1.1</Version>
         <Authors>David Le Bansais</Authors>
         <Company>C-Sharp-V</Company>
         <Product />
         <Title>C#V DataModel Extensions</Title>
         <Description>Extensions for the data model used in C#V components.</Description>
         <Copyright>Copyright © 2026 David Le Bansais</Copyright>
-        <AssemblyVersion>4.1.0.15</AssemblyVersion>
-        <FileVersion>4.1.0.15</FileVersion>
+        <AssemblyVersion>4.1.1.16</AssemblyVersion>
+        <FileVersion>4.1.1.16</FileVersion>
         <RepositoryUrl>https://github.com/C-Sharp-V/DataModelExtensions</RepositoryUrl>
         <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
 
@@ -80,8 +80,8 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="C-Sharp-V.DataModel-Debug" Version="4.0.0" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
-        <PackageReference Include="C-Sharp-V.DataModel" Version="4.0.0" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModel-Debug" Version="5.0.0" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModel" Version="5.0.0" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
     </ItemGroup>
 
     <ItemGroup>
