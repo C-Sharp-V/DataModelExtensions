@@ -44,7 +44,7 @@ To implement these extensions, refer to the data model specification document, w
 
 ### Versioning
 
-This is the specification of version 4.1 of the data model extensions. It references version 4.0 of the [data model][data-model-spec].
+This is the specification of version 5.0 of the data model extensions. It references version 7.0 of the [data model][data-model-spec].
 
 Version 1.2 extends `MethodContract.IsInheritDocValid`, which now also accepts `FullMethodName.Empty` as the value of `InheritDoc` (see the [`MethodContract` Extension](#methodcontract-extension) section). Objects that were valid in version 1.1 are still valid.
 
@@ -95,6 +95,16 @@ Version 4.1 supports version 4.0 of the data model: type invariants, held in the
 
 Existing members keep their signature. Strings and objects that were valid in version 4.0 are still valid, and methods return the same results for them. In particular, a `TypeContract` object that was valid in version 4.0 is still valid, since its `Invariants` member is empty.
 
+Version 5.0 supports version 7.0 of the data model: the `ThrowBehavior` member of a `MemberContract` object, which replaces `NoThrow`, and a non-empty contract in a member that inherits its documentation. It adds:
++ The `IsThrowBehaviorValid` property of the [`MemberContract` Extension](#membercontract-extension), which `IsValid` now also checks.
++ The `IsValidWithInheritedContract` method of the same extension, which validates a contract together with the contract it completes.
+
+It changes the following members, which breaks compatibility:
++ `MemberContract.IsValid` checks that `ThrowBehavior` and `Exceptions` are consistent, instead of `NoThrow` and `Exceptions`.
++ `MethodContract.IsValid` and `MethodContract.IsValidForDeclaringType`, and the same members of the `PropertyContract` extension, no longer require the contracts of a member whose `InheritDoc` member is not `null` to be equal to `MemberContract.Empty`. This also changes the result of `TypeContract.IsMethodsValid`, `TypeContract.IsPropertiesValid`, `TypeContract.IsValid` and `TypeContract.IsValidForNamespace`, and of the validation of the `NamespaceContract` and `AssemblyContract` objects that contain the type.
+
+Objects that were valid in version 4.1 are still valid, with their `NoThrow` member mapped to `ThrowBehavior` as described in the data model: `true` becomes `ThrowBehavior.NoThrow`, and `false` becomes `ThrowBehavior.Unspecified` or `ThrowBehavior.MayThrow`. Some objects that were not valid are now valid.
+
 The version number of this specification isn't tied to the version number of the data model. If the data model changes, but the result is not observable as a change in extensions, the version number of the data model extensions stays the same. Updating the referenced version alone does not change the version of this specification.
 
 Future versions of the specification must update the version number as follows:
@@ -138,6 +148,8 @@ Note: `IsSourceValid` returns `true` if the number of `Source` is that of a valu
 
 Note: the condition can only be validated in the more general context of the program that uses it. Instead of trying to validate only part of it -- whether it is syntactically correct for instance -- we leave that to analyzers and compilers. However, if `IsConditionEmpty` is `true`, then the instance is invalid.
 
+Note: a precondition whose `Condition` member is `true`, which a method or property that inherits its documentation states to remove all inherited preconditions (see the *Inherited Contracts* section of the [data model specification][data-model-spec]), is valid like any other precondition.
+
 Note: since there is no requirement on the content of the `Description` member, there is no associated validation property.
 
 ### `Postcondition` Extension
@@ -175,13 +187,22 @@ Note: since there is no requirement on the content of the `Description` member, 
 | `IsPreconditionsValid` | `Boolean` | Validates member `Preconditions` of the `MemberContract` class. The empty list is valid. |
 | `IsPostconditionsValid` | `Boolean` | Validates member `Postconditions` of the `MemberContract` class. The empty list is valid. |
 | `IsExceptionsValid` | `Boolean` | Validates member `Exceptions` of the `MemberContract` class. The empty list is valid. |
+| `IsThrowBehaviorValid` | `Boolean` | Validates member `ThrowBehavior` of the `MemberContract` class (see note below). |
 | `IsValid` | `Boolean` | Validates the entire instance of the `MemberContract` class (see note below). |
 
-Note: since there is no requirement on the content of the `NoThrow` member, there is no associated validation property. `IsValid` checks that `NoThrow` and `Exceptions` are consistent, though: it returns `false` if `NoThrow` is `true` and `Exceptions` is not empty.
+Note: `IsThrowBehaviorValid` returns `true` if the number of `ThrowBehavior` is that of a value of the `ThrowBehavior` enum, `Unspecified`, `NoThrow` or `MayThrow`, otherwise it returns `false`, as for the `Source` member of the `Precondition` class.
+
+Note: `IsValid` checks that `ThrowBehavior` and `Exceptions` are consistent: it returns `false` if `ThrowBehavior` is `ThrowBehavior.NoThrow` and `Exceptions` is not empty. `ThrowBehavior.Unspecified` is valid whether or not the method or property that contains the contract inherits its documentation: the data model gives it a meaning in both cases.
 
 Note: it is not an error for `Exceptions` to declare exceptions that are also listed in `Preconditions`. Sometimes an argument that is a candidate for a precondition cannot be verified as such, in which case `Exceptions` contains `ArgumentException`.
 
 Note: `IsValid` returns `true` for `MemberContract.Empty`.
+
+Note: the contract of a method or property that inherits its documentation completes the inherited contract, as described in the *Inherited Contracts* section of the [data model specification][data-model-spec]. The resulting effective contract can be invalid even if both contracts are valid, for example if the inherited contract has a `ThrowBehavior` member equal to `ThrowBehavior.NoThrow` and the local contract has exceptions and a `ThrowBehavior` member equal to `ThrowBehavior.Unspecified`. A local contract whose `ThrowBehavior` member is `ThrowBehavior.NoThrow`, on the other hand, removes the inherited exceptions, and is valid with an inherited contract that has exceptions. Therefore, a method is provided for when the inherited contract is known:
++ `bool IsValidWithInheritedContract(MemberContract inheritedContract)` returns `true` if `IsValid` is `true` for the instance and for the effective contract obtained from the instance, as the local contract, and from `inheritedContract`, according to the rules of the data model. Otherwise, it returns `false`.
++ `inheritedContract` is the effective contract of the inherited member, or `MemberContract.Empty` if that member has no contract. It must not be `null`, otherwise the method throws `ArgumentNullException`.
++ `inheritedContract` is not validated on its own: an invalid precondition of `inheritedContract` does not make the result `false` if the instance has at least one precondition, since the preconditions of the instance then replace the inherited ones. Likewise, an invalid `ThrowBehavior` member of `inheritedContract` does not make the result `false` if the `ThrowBehavior` member of the instance is not `ThrowBehavior.Unspecified`, and invalid exceptions of `inheritedContract` do not make it `false` if the `ThrowBehavior` member of the instance is `ThrowBehavior.NoThrow`. Any other invalid member of `inheritedContract` makes the result `false`.
++ Finding the inherited member and obtaining its effective contract require knowledge of other `AssemblyContract` objects, which is outside the scope of these extensions.
 
 Note about duplicates: they are allowed in the `Preconditions`, `Postconditions` and `Exceptions` members.
 
@@ -202,7 +223,7 @@ Note: a method signature cannot be validated in isolation because it may refer t
 
 Note: `IsInheritDocValid` returns `true` if `InheritDoc` is `null`, or if it is equal to `FullMemberName.Empty` (its `Namespace`, `TypeName` and `Signature` members are all the empty string), the value that represents an empty `<inheritdoc/>` element. Otherwise, it only checks whether its content, a `FullMemberName` object, is valid. As a result, `IsInheritDocValid` returns `true` for `FullMemberName.Empty` even though `IsValid` returns `false` for this object, and returns `false` for any other `FullMemberName` object with an empty member. The member that `InheritDoc` names can be a method or a property. Checking whether `InheritDoc` matches an existing member, or finding the member that an empty `<inheritdoc/>` element refers to, requires knowledge of other `AssemblyContract` objects, which is outside the scope of these extensions.
 
-Note: if `InheritDoc` is not `null`, the contract is inherited, and `IsValid` returns `false` unless `Contract` is equal to `MemberContract.Empty`. `FullMemberName.Empty` is not `null`, so when `InheritDoc` is equal to it, `IsValid` applies the same consistency check as for any other inherited documentation.
+Note: if `InheritDoc` is not `null`, `Contract` completes the inherited contract, as described in the *Inherited Contracts* section of the [data model specification][data-model-spec]. It is validated as any other contract, and `IsValid` does not check how it combines with the inherited contract, which is not known. When it is, the `MemberContract.IsValidWithInheritedContract` method performs this check (see the [`MemberContract` Extension](#membercontract-extension) section).
 
 ### `PropertyContract` Extension
 
@@ -222,7 +243,7 @@ Note: a property signature cannot be validated in isolation because the paramete
 
 Note: a `null` value of `GetterContract` or `SetterContract` means that there is no contract for this accessor, so `IsGetterContractValid` and `IsSetterContractValid` return `true` for it. Otherwise, they validate the `MemberContract` object. Whether the property has the accessor is not known, and not checked. A property contract has at least one accessor contract: `IsValid` returns `false` if both `GetterContract` and `SetterContract` are `null`.
 
-Note: if `InheritDoc` is not `null`, the contract is inherited, and `IsValid` returns `false` unless each of `GetterContract` and `SetterContract` that is not `null` is equal to `MemberContract.Empty`. As for the `MethodContract` class, this applies when `InheritDoc` is equal to `FullMemberName.Empty`.
+Note: if `InheritDoc` is not `null`, each of `GetterContract` and `SetterContract` that is not `null` completes the contract of the same accessor in the inherited contract, and is validated as any other contract, as for the `MethodContract` class. To check the combination with `MemberContract.IsValidWithInheritedContract`, a `null` accessor contract is handled as `MemberContract.Empty`, as in the data model.
 
 Note: whether the property has a `set` or an `init` accessor is not represented in the data model, so there is nothing to validate.
 

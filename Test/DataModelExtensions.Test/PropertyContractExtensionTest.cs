@@ -73,7 +73,7 @@ internal class PropertyContractExtensionTest
     {
         PropertyContract Valid = Sample.CreatePropertyContract();
         PropertyContract NoGetter = Sample.CreatePropertyContract() with { GetterContract = null };
-        PropertyContract Invalid = Sample.CreatePropertyContract() with { GetterContract = Sample.CreateMemberContract() with { NoThrow = true } };
+        PropertyContract Invalid = Sample.CreatePropertyContract() with { GetterContract = Sample.CreateMemberContract() with { ThrowBehavior = ThrowBehavior.NoThrow } };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Valid.IsGetterContractValid, Is.True);
@@ -87,7 +87,7 @@ internal class PropertyContractExtensionTest
     {
         PropertyContract Valid = Sample.CreatePropertyContract();
         PropertyContract NoSetter = Sample.CreatePropertyContract() with { SetterContract = null };
-        PropertyContract Invalid = Sample.CreatePropertyContract() with { SetterContract = Sample.CreateMemberContract() with { NoThrow = true } };
+        PropertyContract Invalid = Sample.CreatePropertyContract() with { SetterContract = Sample.CreateMemberContract() with { ThrowBehavior = ThrowBehavior.NoThrow } };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Valid.IsSetterContractValid, Is.True);
@@ -132,8 +132,8 @@ internal class PropertyContractExtensionTest
     {
         PropertyContract InvalidSignature = Sample.CreatePropertyContract(Sample.Invalid);
         PropertyContract InvalidInheritDoc = Sample.CreateInheritingPropertyContract() with { InheritDoc = Sample.CreateFullMemberName(Sample.Invalid) };
-        PropertyContract InvalidGetter = Sample.CreatePropertyContract() with { GetterContract = Sample.CreateMemberContract() with { NoThrow = true } };
-        PropertyContract InvalidSetter = Sample.CreatePropertyContract() with { SetterContract = Sample.CreateMemberContract() with { NoThrow = true } };
+        PropertyContract InvalidGetter = Sample.CreatePropertyContract() with { GetterContract = Sample.CreateMemberContract() with { ThrowBehavior = ThrowBehavior.NoThrow } };
+        PropertyContract InvalidSetter = Sample.CreatePropertyContract() with { SetterContract = Sample.CreateMemberContract() with { ThrowBehavior = ThrowBehavior.NoThrow } };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(InvalidSignature.IsValid, Is.False);
@@ -150,18 +150,20 @@ internal class PropertyContractExtensionTest
         PropertyContract SetterOnly = Inheriting with { GetterContract = null };
         PropertyContract WithGetterContract = Inheriting with { GetterContract = Sample.CreateMemberContract() };
         PropertyContract WithSetterContract = Inheriting with { SetterContract = Sample.CreateMemberContract() };
-        PropertyContract WithNoThrow = Inheriting with { GetterContract = MemberContract.Empty with { NoThrow = true } };
+        PropertyContract WithNoThrow = Inheriting with { GetterContract = MemberContract.Empty with { ThrowBehavior = ThrowBehavior.NoThrow } };
+        PropertyContract WithInvalidGetter = Inheriting with { GetterContract = Sample.CreateMemberContract() with { ThrowBehavior = ThrowBehavior.NoThrow } };
+        PropertyContract WithInvalidSetter = Inheriting with { SetterContract = Sample.CreateMemberContract() with { ThrowBehavior = ThrowBehavior.NoThrow } };
         PropertyContract NoAccessor = Inheriting with { GetterContract = null, SetterContract = null };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Inheriting.IsValid, Is.True);
         Assert.That(GetterOnly.IsValid, Is.True);
         Assert.That(SetterOnly.IsValid, Is.True);
-        Assert.That(WithGetterContract.IsGetterContractValid, Is.True);
-        Assert.That(WithGetterContract.IsValid, Is.False);
-        Assert.That(WithSetterContract.IsSetterContractValid, Is.True);
-        Assert.That(WithSetterContract.IsValid, Is.False);
-        Assert.That(WithNoThrow.IsValid, Is.False);
+        Assert.That(WithGetterContract.IsValid, Is.True);
+        Assert.That(WithSetterContract.IsValid, Is.True);
+        Assert.That(WithNoThrow.IsValid, Is.True);
+        Assert.That(WithInvalidGetter.IsValid, Is.False);
+        Assert.That(WithInvalidSetter.IsValid, Is.False);
         Assert.That(NoAccessor.IsValid, Is.False);
     }
 
@@ -171,11 +173,13 @@ internal class PropertyContractExtensionTest
         PropertyContract Inheriting = Sample.CreateInheritingPropertyContract() with { InheritDoc = FullMemberName.Empty };
         PropertyContract WithGetterContract = Inheriting with { GetterContract = Sample.CreateMemberContract() };
         PropertyContract WithSetterContract = Inheriting with { SetterContract = Sample.CreateMemberContract() };
+        PropertyContract WithInvalidGetter = Inheriting with { GetterContract = Sample.CreateMemberContract() with { ThrowBehavior = ThrowBehavior.NoThrow } };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Inheriting.IsValid, Is.True);
-        Assert.That(WithGetterContract.IsValid, Is.False);
-        Assert.That(WithSetterContract.IsValid, Is.False);
+        Assert.That(WithGetterContract.IsValid, Is.True);
+        Assert.That(WithSetterContract.IsValid, Is.True);
+        Assert.That(WithInvalidGetter.IsValid, Is.False);
     }
 
     [Test]
@@ -200,11 +204,11 @@ internal class PropertyContractExtensionTest
     {
         const int Count = 1;
         PropertyContract Valid = Sample.CreatePropertyContract(Sample.DeclaringTypeParameterIndexerSignature);
-        PropertyContract InvalidGetter = Valid with { GetterContract = Sample.CreateMemberContract() with { NoThrow = true } };
-        PropertyContract InvalidSetter = Valid with { SetterContract = Sample.CreateMemberContract() with { NoThrow = true } };
+        PropertyContract InvalidGetter = Valid with { GetterContract = Sample.CreateMemberContract() with { ThrowBehavior = ThrowBehavior.NoThrow } };
+        PropertyContract InvalidSetter = Valid with { SetterContract = Sample.CreateMemberContract() with { ThrowBehavior = ThrowBehavior.NoThrow } };
         PropertyContract InvalidInheritDoc = Valid with { InheritDoc = Sample.CreateFullMemberName(Sample.Invalid), GetterContract = MemberContract.Empty, SetterContract = MemberContract.Empty };
         PropertyContract NoAccessor = Valid with { GetterContract = null, SetterContract = null };
-        PropertyContract InheritingInconsistent = Valid with { InheritDoc = Sample.CreateFullMemberName() };
+        PropertyContract InheritingWithContract = Valid with { InheritDoc = Sample.CreateFullMemberName() };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Valid.IsValidForDeclaringType(Count), Is.True);
@@ -212,7 +216,7 @@ internal class PropertyContractExtensionTest
         Assert.That(InvalidSetter.IsValidForDeclaringType(Count), Is.False);
         Assert.That(InvalidInheritDoc.IsValidForDeclaringType(Count), Is.False);
         Assert.That(NoAccessor.IsValidForDeclaringType(Count), Is.False);
-        Assert.That(InheritingInconsistent.IsValidForDeclaringType(Count), Is.False);
+        Assert.That(InheritingWithContract.IsValidForDeclaringType(Count), Is.True);
     }
 
     [Test]

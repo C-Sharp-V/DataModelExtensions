@@ -59,7 +59,7 @@ internal static class Sample
         => new(condition, "The maximum value is positive.", ConditionSource.Manual);
 
     public static MemberContract CreateMemberContract()
-        => new([CreatePrecondition()], [CreatePostcondition()], [CreateFullTypeName()], NoThrow: false);
+        => new([CreatePrecondition()], [CreatePostcondition()], [CreateFullTypeName()], ThrowBehavior.Unspecified);
 
     public static MethodContract CreateMethodContract(string signature = MethodSignature)
         => new(signature, InheritDoc: null, CreateMemberContract());

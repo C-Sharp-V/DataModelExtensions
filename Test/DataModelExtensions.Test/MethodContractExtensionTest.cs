@@ -102,7 +102,7 @@ internal class MethodContractExtensionTest
     {
         MethodContract Valid = Sample.CreateMethodContract();
         MethodContract Empty = Sample.CreateMethodContract() with { Contract = MemberContract.Empty };
-        MethodContract Invalid = Sample.CreateMethodContract() with { Contract = Sample.CreateMemberContract() with { NoThrow = true } };
+        MethodContract Invalid = Sample.CreateMethodContract() with { Contract = Sample.CreateMemberContract() with { ThrowBehavior = ThrowBehavior.NoThrow } };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Valid.IsContractValid, Is.True);
@@ -148,14 +148,15 @@ internal class MethodContractExtensionTest
     {
         MethodContract Inheriting = Sample.CreateInheritingMethodContract();
         MethodContract WithContract = Inheriting with { Contract = Sample.CreateMemberContract() };
-        MethodContract WithNoThrow = Inheriting with { Contract = MemberContract.Empty with { NoThrow = true } };
+        MethodContract WithNoThrow = Inheriting with { Contract = MemberContract.Empty with { ThrowBehavior = ThrowBehavior.NoThrow } };
+        MethodContract WithInvalidContract = Inheriting with { Contract = Sample.CreateMemberContract() with { ThrowBehavior = ThrowBehavior.NoThrow } };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Inheriting.IsValid, Is.True);
-        Assert.That(WithContract.IsContractValid, Is.True);
-        Assert.That(WithContract.IsValid, Is.False);
-        Assert.That(WithNoThrow.IsContractValid, Is.True);
-        Assert.That(WithNoThrow.IsValid, Is.False);
+        Assert.That(WithContract.IsValid, Is.True);
+        Assert.That(WithNoThrow.IsValid, Is.True);
+        Assert.That(WithInvalidContract.IsContractValid, Is.False);
+        Assert.That(WithInvalidContract.IsValid, Is.False);
     }
 
     [Test]
@@ -173,12 +174,12 @@ internal class MethodContractExtensionTest
     {
         MethodContract Inheriting = Sample.CreateInheritingMethodContract() with { InheritDoc = FullMemberName.Empty };
         MethodContract WithContract = Inheriting with { Contract = Sample.CreateMemberContract() };
-        MethodContract WithNoThrow = Inheriting with { Contract = MemberContract.Empty with { NoThrow = true } };
+        MethodContract WithInvalidContract = Inheriting with { Contract = Sample.CreateMemberContract() with { ThrowBehavior = ThrowBehavior.NoThrow } };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Inheriting.IsValid, Is.True);
-        Assert.That(WithContract.IsValid, Is.False);
-        Assert.That(WithNoThrow.IsValid, Is.False);
+        Assert.That(WithContract.IsValid, Is.True);
+        Assert.That(WithInvalidContract.IsValid, Is.False);
     }
 
     [TestCase("Parse(System.String)", 0, ExpectedResult = true)]
@@ -195,22 +196,22 @@ internal class MethodContractExtensionTest
     {
         const int Count = 1;
         MethodContract Valid = Sample.CreateMethodContract(Sample.DeclaringTypeParameterMethodSignature);
-        MethodContract InvalidContract = Valid with { Contract = Sample.CreateMemberContract() with { NoThrow = true } };
+        MethodContract InvalidContract = Valid with { Contract = Sample.CreateMemberContract() with { ThrowBehavior = ThrowBehavior.NoThrow } };
         MethodContract InvalidInheritDoc = Valid with { InheritDoc = Sample.CreateFullMemberName(Sample.Invalid), Contract = MemberContract.Empty };
-        MethodContract InheritingInconsistent = Valid with { InheritDoc = Sample.CreateFullMemberName() };
+        MethodContract InheritingWithContract = Valid with { InheritDoc = Sample.CreateFullMemberName() };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Valid.IsValidForDeclaringType(Count), Is.True);
         Assert.That(InvalidContract.IsValidForDeclaringType(Count), Is.False);
         Assert.That(InvalidInheritDoc.IsValidForDeclaringType(Count), Is.False);
-        Assert.That(InheritingInconsistent.IsValidForDeclaringType(Count), Is.False);
+        Assert.That(InheritingWithContract.IsValidForDeclaringType(Count), Is.True);
     }
 
     [Test]
     public void TestIsValidForDeclaringTypeNegativeCount()
     {
         MethodContract Valid = Sample.CreateMethodContract();
-        MethodContract Invalid = Valid with { Contract = Sample.CreateMemberContract() with { NoThrow = true } };
+        MethodContract Invalid = Valid with { Contract = Sample.CreateMemberContract() with { ThrowBehavior = ThrowBehavior.NoThrow } };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(() => Valid.IsValidForDeclaringType(Sample.NegativeCount), Throws.TypeOf<ArgumentOutOfRangeException>());

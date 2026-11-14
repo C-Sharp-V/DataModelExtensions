@@ -66,9 +66,7 @@ public static partial class DataModelExtensions
                    propertyContract.IsInheritDocValid &&
                    propertyContract.IsGetterContractValid &&
                    propertyContract.IsSetterContractValid &&
-                   HasAccessor(propertyContract) &&
-                   IsConsistentWithInheritDoc(propertyContract.InheritDoc, propertyContract.GetterContract) &&
-                   IsConsistentWithInheritDoc(propertyContract.InheritDoc, propertyContract.SetterContract);
+                   HasAccessor(propertyContract);
         }
     }
 #pragma warning restore CA1034

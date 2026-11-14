@@ -56,8 +56,7 @@ public static partial class DataModelExtensions
         {
             return methodContract.IsSignatureValidForDeclaringType(declaringTypeGenericParameterCount) &&
                    methodContract.IsInheritDocValid &&
-                   methodContract.IsContractValid &&
-                   IsConsistentWithInheritDoc(methodContract.InheritDoc, methodContract.Contract);
+                   methodContract.IsContractValid;
         }
     }
 #pragma warning restore CA1034
@@ -66,8 +65,4 @@ public static partial class DataModelExtensions
         => inheritDoc is null ||
            inheritDoc == FullMemberName.Empty ||
            inheritDoc.IsValid;
-
-    // An inherited contract is not stated, so a member that inherits its documentation has an empty contract, or no contract for a missing accessor.
-    private static bool IsConsistentWithInheritDoc(FullMemberName? inheritDoc, MemberContract? contract)
-        => inheritDoc is null || contract is null || contract == MemberContract.Empty;
 }
