@@ -33,7 +33,20 @@ public static partial class StringFormatHelper
     /// <param name="namespaceQualifiedName">The string to check.</param>
     /// <exception cref="ArgumentNullException"><paramref name="namespaceQualifiedName"/> is <see langword="null"/>.</exception>
     public static bool IsValidNamespaceQualifiedName(string namespaceQualifiedName)
-        => TryParseNamespaceQualifiedName(namespaceQualifiedName, out _);
+    {
+        ArgumentNullException.ThrowIfNull(namespaceQualifiedName);
+
+        return IsValidNonNullNamespaceQualifiedName(namespaceQualifiedName);
+    }
+
+    /// <summary>
+    /// Checks whether a string is a valid namespace qualified name, without throwing for <see langword="null"/>.
+    /// </summary>
+    /// <param name="namespaceQualifiedName">The string to check.</param>
+    /// <returns><see langword="true"/> if <paramref name="namespaceQualifiedName"/> is not <see langword="null"/> and is a valid namespace qualified name; otherwise, <see langword="false"/>.</returns>
+    /// <nothrow/>
+    public static bool IsValidNonNullNamespaceQualifiedName(string namespaceQualifiedName)
+        => namespaceQualifiedName is not null && IdentifierHelper.IsValidNonNullIdentifierList(namespaceQualifiedName, Separator);
 
     /// <summary>
     /// Gets the identifiers of a namespace qualified name.
@@ -46,15 +59,15 @@ public static partial class StringFormatHelper
     {
         ArgumentNullException.ThrowIfNull(namespaceQualifiedName);
 
-        string[] IdentifierList = namespaceQualifiedName.Split(Separator);
-
-        if (Array.TrueForAll(IdentifierList, IdentifierHelper.IsValidIdentifier))
-        {
-            parts = [.. IdentifierList];
-            return true;
-        }
-
-        parts = [];
-        return false;
+        parts = ParseNonNullNamespaceQualifiedName(namespaceQualifiedName);
+        return !parts.IsEmpty;
     }
+
+    // The identifiers of a namespace qualified name that is not null, or an empty array if it is not valid. Split returns at least one string, so the identifiers
+    // of a valid name are never empty.
+    private static ImmutableArray<string> ParseNonNullNamespaceQualifiedName(string namespaceQualifiedName)
+        => ToValidIdentifiers(namespaceQualifiedName.Split(Separator));
+
+    private static ImmutableArray<string> ToValidIdentifiers(string[] identifierList)
+        => IdentifierHelper.AreValidIdentifiers(identifierList) ? [.. identifierList] : [];
 }

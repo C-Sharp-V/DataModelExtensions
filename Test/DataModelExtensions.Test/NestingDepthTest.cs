@@ -215,6 +215,16 @@ internal class NestingDepthTest
     }
 
     [Test]
+    public void TestElementTypeZeroLimit()
+    {
+        StringFormatHelper.MaxNestingDepth = 0;
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(() => StringFormatHelper.ToArrayParameterType(Depth0, rank: 1, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Throws.ArgumentException.With.Message.EqualTo($"'{Depth0}' is not a valid parameter type, or is nested too deeply. (Parameter 'elementType')"));
+        Assert.That(() => StringFormatHelper.ToPointerParameterType(Depth0, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Throws.ArgumentException.With.Message.EqualTo($"'{Depth0}' is not a valid parameter type, or is nested too deeply. (Parameter 'elementType')"));
+    }
+
+    [Test]
     public void TestToParameterTypeFromTupleAtLimit()
     {
         string Result = StringFormatHelper.ToParameterType((-1, 0, 0, Sample.GenericNamespace, [new ParameterTypeSegment(ListIdentifier, [Depth1])]));

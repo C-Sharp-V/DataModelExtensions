@@ -443,6 +443,9 @@ internal class ParameterTypeTest
     [TestCase("`0{System.Int32}", 5, 5)]
     [TestCase("`2147483648", int.MaxValue, 5)]
     [TestCase("``2147483648", 5, int.MaxValue)]
+    [TestCase("`10000000000", int.MaxValue, 5)]
+    [TestCase("``10000000000", 5, int.MaxValue)]
+    [TestCase("`99999999999999999999", int.MaxValue, 5)]
     public void TestTryParseInvalid(string parameterType, int declaringTypeGenericParameterCount, int methodGenericParameterCount)
     {
         bool IsValid = StringFormatHelper.TryParseParameterType(parameterType,

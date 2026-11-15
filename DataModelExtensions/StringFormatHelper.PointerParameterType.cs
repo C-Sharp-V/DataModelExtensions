@@ -47,23 +47,13 @@ public static partial class StringFormatHelper
         ArgumentOutOfRangeException.ThrowIfNegative(declaringTypeGenericParameterCount);
         ArgumentOutOfRangeException.ThrowIfNegative(methodGenericParameterCount);
 
-        return TryParsePointerParameterType(parameterType, declaringTypeGenericParameterCount, methodGenericParameterCount, MaxNestingDepth, out elementType);
-    }
-
-    private static bool TryParsePointerParameterType(string parameterType,
-                                                     int declaringTypeGenericParameterCount,
-                                                     int methodGenericParameterCount,
-                                                     int maxNestingDepth,
-                                                     out string elementType)
-    {
-        if (parameterType.EndsWith(PointerSuffix) &&
-            IsValidElementType(parameterType[..^1], declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth))
+        if (!parameterType.EndsWith(PointerSuffix) || !IsValidParameterType(parameterType, declaringTypeGenericParameterCount, methodGenericParameterCount, MaxNestingDepth))
         {
-            elementType = parameterType[..^1];
-            return true;
+            elementType = string.Empty;
+            return false;
         }
 
-        elementType = string.Empty;
-        return false;
+        elementType = parameterType[..^1];
+        return true;
     }
 }

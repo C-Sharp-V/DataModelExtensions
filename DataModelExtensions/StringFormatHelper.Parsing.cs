@@ -34,9 +34,7 @@ public static partial class StringFormatHelper
     // A doc ID does not tell a containing type that declares no type parameters from a namespace, so the name starts at the first part that has the marker, or is the last part.
     private static bool TrySplitNamespace(string text, char marker, out string namespaceQualifiedName, out string name)
     {
-        int MarkerIndex = text.IndexOf(marker, StringComparison.Ordinal);
-        string Head = HasIndex(MarkerIndex) ? text[..MarkerIndex] : text;
-        int SeparatorIndex = Head.LastIndexOf(Separator);
+        int SeparatorIndex = GetNamespaceEnd(text, marker);
 
         if (HasIndex(SeparatorIndex) && IsValidNamespaceQualifiedName(text[..SeparatorIndex]))
         {
@@ -51,6 +49,15 @@ public static partial class StringFormatHelper
         return false;
 
         // Stryker restore String,Boolean
+    }
+
+    // The index of the last dot before the first occurrence of the marker, or -1 if there is none.
+    private static int GetNamespaceEnd(string text, char marker)
+    {
+        int MarkerIndex = text.IndexOf(marker, StringComparison.Ordinal);
+        string Head = HasIndex(MarkerIndex) ? text[..MarkerIndex] : text;
+
+        return Head.LastIndexOf(Separator);
     }
 
     private static void SplitArguments(string text, char start, char end, out string head, out List<string> argumentList)
@@ -106,13 +113,7 @@ public static partial class StringFormatHelper
     }
 
     private static bool IsValidParameterList(ReadOnlySpan<string> parameters, int declaringTypeGenericParameterCount, int methodGenericParameterCount)
-    {
-        foreach (string Parameter in parameters)
-            if (Parameter is null || !TryParseParameter(Parameter, declaringTypeGenericParameterCount, methodGenericParameterCount, out _))
-                return false;
-
-        return true;
-    }
+        => AreValidLastParameters(parameters.Length, parameters, declaringTypeGenericParameterCount, methodGenericParameterCount);
 
     private static bool ContainsNull(ReadOnlySpan<string> items)
     {
@@ -153,4 +154,8 @@ public static partial class StringFormatHelper
     // Stryker disable once Equality : an index of zero leaves an empty string, which is rejected later.
     private static bool HasIndex(int index)
         => index >= 0;
+
+    // Stryker disable once Equality : an index of zero leaves an empty string, which is rejected later.
+    private static bool HasLength(int length)
+        => length > 0;
 }

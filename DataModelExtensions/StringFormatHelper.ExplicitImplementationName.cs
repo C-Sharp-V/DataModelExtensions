@@ -1,7 +1,6 @@
 namespace CSharpV.Models;
 
 using System;
-using System.Collections.Generic;
 
 /// <content>
 /// Contains the methods for explicit implementation names.
@@ -21,7 +20,7 @@ public static partial class StringFormatHelper
     {
         ArgumentNullException.ThrowIfNull(interfaceName);
 
-        return IsValidInterfaceNamedType(interfaceName, MaxNestingDepth);
+        return IsValidInterfaceNamedTypeIn(MaxNestingDepth, interfaceName.Length, interfaceName, 0);
     }
 
     /// <summary>
@@ -61,90 +60,15 @@ public static partial class StringFormatHelper
     {
         ArgumentNullException.ThrowIfNull(explicitImplementationName);
 
-        // The identifier contains no number sign, and the number signs of the interface name all come before it.
+        if (!IsValidNonNullExplicitImplementationName(explicitImplementationName))
+        {
+            parts = (string.Empty, string.Empty);
+            return false;
+        }
+
         int SeparatorIndex = explicitImplementationName.LastIndexOf(InterfaceSeparator);
 
-        if (HasIndex(SeparatorIndex))
-        {
-            string InterfaceName = explicitImplementationName[..SeparatorIndex];
-            string Identifier = explicitImplementationName[(SeparatorIndex + 1)..];
-
-            if (IdentifierHelper.IsValidIdentifier(Identifier) && IsValidInterfaceNamedType(InterfaceName, MaxNestingDepth))
-            {
-                parts = (InterfaceName, Identifier);
-                return true;
-            }
-        }
-
-        parts = (string.Empty, string.Empty);
-        return false;
-    }
-
-    // A suffix adds one level to the nesting depth of the type that contains it, as for parameter types.
-    private static bool IsValidInterfaceType(string type, int maxNestingDepth)
-    {
-        if (type.EndsWith(NullableSuffix))
-            return maxNestingDepth > 0 && IsValidInterfaceType(type[..^1], maxNestingDepth - 1);
-
-        if (type.EndsWith(ArraySuffixEnd))
-        {
-            return TryParseInterfaceArrayElementType(type, out string ElementType) &&
-                maxNestingDepth > 0 &&
-                IsValidInterfaceType(ElementType, maxNestingDepth - 1);
-        }
-
-        // A type parameter is written with its name, which cannot be checked against the declaring type.
-        return IdentifierHelper.IsValidIdentifier(type) || IsValidInterfaceNamedType(type, maxNestingDepth);
-    }
-
-    // An array suffix is written with commas only, [] for rank one or [,] for rank two, and contains no left square bracket.
-    private static bool TryParseInterfaceArrayElementType(string type, out string elementType)
-    {
-        int SuffixStartIndex = type.LastIndexOf(ArraySuffixStart);
-
-        if (HasIndex(SuffixStartIndex))
-        {
-            string Commas = type[(SuffixStartIndex + 1)..^1];
-
-            if (!Commas.AsSpan().ContainsAnyExcept(ListSeparator) && Commas.Length < MaxArrayRank)
-            {
-                elementType = type[..SuffixStartIndex];
-                return true;
-            }
-        }
-
-        // Stryker disable String,Boolean : the outputs are not read when the method returns false, and returning true with empty outputs is rejected later.
-        elementType = string.Empty;
-        return false;
-
-        // Stryker restore String,Boolean
-    }
-
-    // As in documentation IDs, the type segments start at the first part that has type arguments, and the parts before it make the namespace.
-    private static bool IsValidInterfaceNamedType(string type, int maxNestingDepth)
-    {
-        List<string> PartList = SplitList(type, InterfaceSeparator);
-        int TypeStartIndex = PartList.FindIndex(p => p.Contains(TypeArgumentsStart, StringComparison.Ordinal));
-
-        if (TypeStartIndex < 0)
-            TypeStartIndex = PartList.Count - 1;
-
-        if (TypeStartIndex == 0)
-            return false;
-
-        for (int i = 0; i < PartList.Count; i++)
-        {
-            SplitArguments(PartList[i], TypeArgumentsStart, TypeArgumentsEnd, out string Identifier, out List<string> TypeArgumentList);
-
-            if (!IdentifierHelper.IsValidIdentifier(Identifier) || !IsValidInterfaceTypeArgumentList(TypeArgumentList, maxNestingDepth))
-                return false;
-        }
-
+        parts = (explicitImplementationName[..SeparatorIndex], explicitImplementationName[(SeparatorIndex + 1)..]);
         return true;
     }
-
-    // Type arguments add one level to the nesting depth of the type that contains them.
-    private static bool IsValidInterfaceTypeArgumentList(List<string> typeArgumentList, int maxNestingDepth)
-        => typeArgumentList.Count == 0 ||
-           (maxNestingDepth > 0 && typeArgumentList.TrueForAll(p => IsValidInterfaceType(p, maxNestingDepth - 1)));
 }

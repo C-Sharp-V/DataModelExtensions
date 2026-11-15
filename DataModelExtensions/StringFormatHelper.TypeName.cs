@@ -41,22 +41,25 @@ public static partial class StringFormatHelper
     /// <returns><see langword="true"/> if <paramref name="segments"/> is not empty, contains no <see langword="null"/> element, only elements whose identifier is a valid identifier and whose number of type parameters is not negative, has a first element with type parameters if it has more than one element, and a total number of type parameters that does not exceed <see cref="int.MaxValue"/>; otherwise, <see langword="false"/>.</returns>
     /// <nothrow/>
     public static bool AreValidTypeSegments(ReadOnlySpan<TypeSegment> segments)
-    {
-        if (segments.Length == 0)
-            return false;
+        => segments.Length > 0 &&
+           AreValidLastTypeSegments(segments.Length, segments, totalGenericParameterCount: 0) &&
+           IsValidFirstTypeSegment(segments);
 
-        long TotalGenericParameterCount = 0;
-
-        foreach (TypeSegment Segment in segments)
-        {
-            if (!IsValidTypeSegment(Segment))
-                return false;
-
-            TotalGenericParameterCount += Segment.GenericParameterCount;
-        }
-
-        return AreValidSegmentCounts(segments, TotalGenericParameterCount);
-    }
+    // An expression, and recursive rather than a loop, so that the translation to Dafny gives a function, which conditions can call. The first parameter is the
+    // number of segments left to check, at the end of the span: it decreases at each call, which proves termination.
+    /// <summary>
+    /// Checks whether the last type segments of a span are valid, and whether the total number of type parameters does not exceed <see cref="int.MaxValue"/>.
+    /// </summary>
+    /// <param name="remaining">The number of segments to check, at the end of <paramref name="segments"/>.</param>
+    /// <param name="segments">The type segments.</param>
+    /// <param name="totalGenericParameterCount">The number of type parameters of the segments already checked, which never exceeds <see cref="int.MaxValue"/>, so that adding the number of a segment cannot overflow.</param>
+    /// <returns><see langword="true"/> if all segments checked are valid and the total number of type parameters does not exceed <see cref="int.MaxValue"/>, including when <paramref name="remaining"/> is zero or negative; otherwise, <see langword="false"/>.</returns>
+    /// <precondition cref="ArgumentOutOfRangeException" condition="remaining &lt;= segments.Length &amp;&amp; totalGenericParameterCount &lt;= int.MaxValue"><paramref name="remaining"/> is greater than the number of elements in <paramref name="segments"/>, or <paramref name="totalGenericParameterCount"/> is greater than <see cref="int.MaxValue"/>.</precondition>
+    private static bool AreValidLastTypeSegments(int remaining, ReadOnlySpan<TypeSegment> segments, long totalGenericParameterCount)
+        => remaining <= 0 ||
+           (IsValidTypeSegment(segments[^remaining]) &&
+            totalGenericParameterCount + segments[^remaining].GenericParameterCount <= int.MaxValue &&
+            AreValidLastTypeSegments(remaining - 1, segments, totalGenericParameterCount + segments[^remaining].GenericParameterCount));
 
     /// <summary>
     /// Gets the type segments and the total number of type parameters of a type name.
@@ -113,7 +116,7 @@ public static partial class StringFormatHelper
     private static bool IsValidTypeSegment(TypeSegment segment)
         => segment is not null &&
            segment.Identifier is not null &&
-           IdentifierHelper.IsValidIdentifier(segment.Identifier) &&
+           IdentifierHelper.IsValidNonNullIdentifier(segment.Identifier) &&
            segment.GenericParameterCount >= 0;
 
     private static bool IsValidFirstTypeSegment(ReadOnlySpan<TypeSegment> segments)

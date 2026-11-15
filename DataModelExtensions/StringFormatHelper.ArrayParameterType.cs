@@ -69,45 +69,17 @@ public static partial class StringFormatHelper
         ArgumentOutOfRangeException.ThrowIfNegative(declaringTypeGenericParameterCount);
         ArgumentOutOfRangeException.ThrowIfNegative(methodGenericParameterCount);
 
-        return TryParseArrayParameterType(parameterType, declaringTypeGenericParameterCount, methodGenericParameterCount, MaxNestingDepth, out parts);
-    }
+        if (!parameterType.EndsWith(ArraySuffixEnd) || !IsValidParameterType(parameterType, declaringTypeGenericParameterCount, methodGenericParameterCount, MaxNestingDepth))
+        {
+            parts = (string.Empty, 0);
+            return false;
+        }
 
-    // The bounds of an array suffix contain no square bracket, so the suffix starts at the last left square bracket.
-    private static bool TryParseArrayParameterType(string parameterType,
-                                                   int declaringTypeGenericParameterCount,
-                                                   int methodGenericParameterCount,
-                                                   int maxNestingDepth,
-                                                   out (string ElementType, int Rank) parts)
-    {
+        // The bounds of an array suffix contain no square bracket, so the suffix starts at the last left square bracket, and a bound follows each comma.
         int SuffixStartIndex = parameterType.LastIndexOf(ArraySuffixStart);
+        string Bounds = parameterType[SuffixStartIndex..^1];
 
-        if (parameterType.EndsWith(ArraySuffixEnd) &&
-            HasIndex(SuffixStartIndex) &&
-            TryParseArrayRank(parameterType[(SuffixStartIndex + 1)..^1], out int Rank) &&
-            IsValidElementType(parameterType[..SuffixStartIndex], declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth))
-        {
-            parts = (parameterType[..SuffixStartIndex], Rank);
-            return true;
-        }
-
-        parts = (string.Empty, 0);
-        return false;
-    }
-
-    // A single-dimensional array has no bounds, and each dimension of a multidimensional array has a lower bound of zero.
-    private static bool TryParseArrayRank(string bounds, out int rank)
-    {
-        if (bounds.Length == 0)
-        {
-            rank = 1;
-            return true;
-        }
-
-        string[] BoundList = bounds.Split(ListSeparator);
-        rank = BoundList.Length;
-
-        return rank > 1 &&
-               rank <= MaxArrayRank &&
-               Array.TrueForAll(BoundList, p => string.Equals(p, LowerBound, StringComparison.Ordinal));
+        parts = (parameterType[..SuffixStartIndex], Bounds.Count(p => p == ListSeparator) + 1);
+        return true;
     }
 }

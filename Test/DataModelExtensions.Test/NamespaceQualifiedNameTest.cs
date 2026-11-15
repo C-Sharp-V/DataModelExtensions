@@ -194,4 +194,31 @@ internal class NamespaceQualifiedNameTest
         Assert.That(() => StringFormatHelper.IsValidNamespaceQualifiedName(NullNamespaceQualifiedName),
                     Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("namespaceQualifiedName"));
     }
+
+    [TestCase("System")]
+    [TestCase("System.Collections.Generic")]
+    [TestCase("class.event")]
+    public void TestIsValidNonNullNamespaceQualifiedName(string namespaceQualifiedName)
+        => Assert.That(StringFormatHelper.IsValidNonNullNamespaceQualifiedName(namespaceQualifiedName), Is.True);
+
+    [TestCase("not valid")]
+    [TestCase("System.")]
+    [TestCase(".System")]
+    [TestCase("System.List`1")]
+    [TestCase("System..Text")]
+    [TestCase("System.@class")]
+    public void TestIsValidNonNullNamespaceQualifiedNameInvalid(string namespaceQualifiedName)
+        => Assert.That(StringFormatHelper.IsValidNonNullNamespaceQualifiedName(namespaceQualifiedName), Is.False);
+
+    [Test]
+    public void TestIsValidNonNullNamespaceQualifiedNameEmpty()
+        => Assert.That(StringFormatHelper.IsValidNonNullNamespaceQualifiedName(string.Empty), Is.False);
+
+    [Test]
+    public void TestIsValidNonNullNamespaceQualifiedNameNull()
+    {
+        string NullNamespaceQualifiedName = Sample.CreateNull<string>();
+
+        Assert.That(StringFormatHelper.IsValidNonNullNamespaceQualifiedName(NullNamespaceQualifiedName), Is.False);
+    }
 }

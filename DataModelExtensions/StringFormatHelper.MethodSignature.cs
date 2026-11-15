@@ -154,7 +154,7 @@ public static partial class StringFormatHelper
         => IsAnyConstructorName(identifier) ? methodGenericParameterCount == 0 : IsValidMemberIdentifier(identifier);
 
     private static bool IsValidMemberIdentifier(string identifier)
-        => IdentifierHelper.IsValidIdentifier(identifier) || TryParseExplicitImplementationName(identifier, out _);
+        => IdentifierHelper.IsValidNonNullIdentifier(identifier) || IsValidNonNullExplicitImplementationName(identifier);
 
     private static bool IsValidStaticConstructorParameterList(string identifier, ReadOnlySpan<string> parameters)
         => !IsStaticConstructorName(identifier) || parameters.Length == 0;

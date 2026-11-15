@@ -3,6 +3,7 @@ namespace CSharpV.Models;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 
 /// <content>
@@ -171,46 +172,50 @@ public static partial class StringFormatHelper
         ArgumentOutOfRangeException.ThrowIfNegative(declaringTypeGenericParameterCount);
         ArgumentOutOfRangeException.ThrowIfNegative(methodGenericParameterCount);
 
-        return TryParseParameterType(parameterType, declaringTypeGenericParameterCount, methodGenericParameterCount, MaxNestingDepth, out parts);
+        // A parameter type that is neither an array nor a pointer type never ends with a suffix character.
+        if (parameterType.EndsWith(ArraySuffixEnd) ||
+            parameterType.EndsWith(PointerSuffix) ||
+            !IsValidParameterType(parameterType, declaringTypeGenericParameterCount, methodGenericParameterCount, MaxNestingDepth))
+        {
+            parts = (0, 0, string.Empty, []);
+            return false;
+        }
+
+        parts = ParseParameterType(parameterType);
+        return true;
     }
 
-    private static bool TryParseParameterType(string parameterType,
-                                              int declaringTypeGenericParameterCount,
-                                              int methodGenericParameterCount,
-                                              int maxNestingDepth,
-                                              out (int DeclaringTypeParameterIndex,
-                                                   int MethodTypeParameterIndex,
-                                                   string NamespaceQualifiedName,
-                                                   ImmutableArray<ParameterTypeSegment> Segments) parts)
+    // The parts of a parameter type already validated, that is neither an array nor a pointer type.
+    private static (int DeclaringTypeParameterIndex, int MethodTypeParameterIndex, string NamespaceQualifiedName, ImmutableArray<ParameterTypeSegment> Segments) ParseParameterType(string parameterType)
     {
-        parts = (0, 0, string.Empty, []);
-
         if (parameterType.StartsWith(DoubleBacktick, StringComparison.Ordinal))
-        {
-            if (!TryParseTypeParameterIndex(parameterType[DoubleBacktick.Length..], methodGenericParameterCount, out int MethodTypeParameterIndex))
-                return false;
-
-            parts = (IgnoredValue, MethodTypeParameterIndex, string.Empty, []);
-            return true;
-        }
+            return (IgnoredValue, ParseNumber(parameterType[DoubleBacktick.Length..]), string.Empty, []);
 
         if (parameterType.StartsWith(Backtick))
-        {
-            if (!TryParseTypeParameterIndex(parameterType[1..], declaringTypeGenericParameterCount, out int DeclaringTypeParameterIndex))
-                return false;
+            return (ParseNumber(parameterType[1..]), IgnoredValue, string.Empty, []);
 
-            parts = (DeclaringTypeParameterIndex, IgnoredValue, string.Empty, []);
-            return true;
-        }
+        int NamespaceEnd = GetNamespaceEnd(parameterType, TypeArgumentsStart);
+        List<ParameterTypeSegment> SegmentList = [];
 
-        if (TrySplitNamespace(parameterType, TypeArgumentsStart, out string NamespaceQualifiedName, out string TypeSegments) &&
-            TryParseParameterTypeSegments(TypeSegments, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth, out List<ParameterTypeSegment> SegmentList))
-        {
-            parts = (IgnoredValue, IgnoredValue, NamespaceQualifiedName, [.. SegmentList]);
-            return true;
-        }
+        foreach (string SegmentText in SplitList(parameterType[(NamespaceEnd + 1)..], Separator))
+            SegmentList.Add(ParseParameterTypeSegment(SegmentText));
 
-        return false;
+        return (IgnoredValue, IgnoredValue, parameterType[..NamespaceEnd], [.. SegmentList]);
+    }
+
+    // The number is already validated, so the result of TryParse is always true.
+    private static int ParseNumber(string text)
+    {
+        _ = int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int Value);
+
+        return Value;
+    }
+
+    private static ParameterTypeSegment ParseParameterTypeSegment(string text)
+    {
+        SplitArguments(text, TypeArgumentsStart, TypeArgumentsEnd, out string Identifier, out List<string> TypeArgumentList);
+
+        return new ParameterTypeSegment(Identifier, [.. TypeArgumentList]);
     }
 
     private static string ToParameterTypeSegment(ParameterTypeSegment segment,
@@ -242,33 +247,6 @@ public static partial class StringFormatHelper
     private static bool IsValidFirstParameterTypeSegment(ReadOnlySpan<ParameterTypeSegment> segments)
         => segments.Length == 1 || segments[0].TypeArguments.Length > 0;
 
-    // The namespace split makes the first type segment the one with type arguments, if any has them, so the rule on the first segment always holds here.
-    private static bool TryParseParameterTypeSegments(string text,
-                                                      int declaringTypeGenericParameterCount,
-                                                      int methodGenericParameterCount,
-                                                      int maxNestingDepth,
-                                                      out List<ParameterTypeSegment> segmentList)
-    {
-        segmentList = [];
-
-        foreach (string SegmentText in SplitList(text, Separator))
-        {
-            SplitArguments(SegmentText, TypeArgumentsStart, TypeArgumentsEnd, out string Identifier, out List<string> TypeArgumentList);
-            ImmutableArray<string> TypeArguments = [.. TypeArgumentList];
-
-            if (!IdentifierHelper.IsValidIdentifier(Identifier) ||
-                !IsValidTypeArgumentList(TypeArguments.AsSpan(), declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth))
-            {
-                segmentList = [];
-                return false;
-            }
-
-            segmentList.Add(new ParameterTypeSegment(Identifier, TypeArguments));
-        }
-
-        return true;
-    }
-
     // Type arguments add one level to the nesting depth of the parameter type that contains them, so they are validated with a limit one level lower.
     private static bool IsValidTypeArgumentList(ReadOnlySpan<string> typeArguments,
                                                 int declaringTypeGenericParameterCount,
@@ -297,17 +275,11 @@ public static partial class StringFormatHelper
             throw new ArgumentException($"'{string.Join(ListSeparator, typeArguments.ToArray())}' contains a parameter type that is invalid or nested too deeply.", parameterName);
     }
 
-    // A parameter type without suffix never ends with a suffix character, so the last character tells which form the parameter type has.
     private static bool IsValidParameterType(string parameterType,
                                              int declaringTypeGenericParameterCount,
                                              int methodGenericParameterCount,
                                              int maxNestingDepth)
-        => parameterType switch
-        {
-            [.., ArraySuffixEnd] => TryParseArrayParameterType(parameterType, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth, out _),
-            [.., PointerSuffix] => TryParsePointerParameterType(parameterType, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth, out _),
-            _ => TryParseParameterType(parameterType, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth, out _),
-        };
+        => IsValidParameterTypeIn(maxNestingDepth, parameterType.Length, parameterType, 0, declaringTypeGenericParameterCount, methodGenericParameterCount);
 
     // A suffix adds one level to the nesting depth of the parameter type that contains it, so the element type is validated with a limit one level lower.
     private static bool IsValidElementType(string elementType,
@@ -325,7 +297,4 @@ public static partial class StringFormatHelper
         if (!IsValidElementType(elementType, declaringTypeGenericParameterCount, methodGenericParameterCount, MaxNestingDepth))
             throw new ArgumentException($"'{elementType}' is not a valid parameter type, or is nested too deeply.", parameterName);
     }
-
-    private static bool TryParseTypeParameterIndex(string text, int genericParameterCount, out int typeParameterIndex)
-        => TryParseNumber(text, minimum: 0, out typeParameterIndex) && typeParameterIndex < genericParameterCount;
 }

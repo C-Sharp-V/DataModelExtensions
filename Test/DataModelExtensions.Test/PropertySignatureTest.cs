@@ -168,6 +168,35 @@ internal class PropertySignatureTest
         Assert.That(StringFormatHelper.IsValidPropertySignature("Count", default(ImmutableArray<string>).AsSpan(), declaringTypeGenericParameterCount: 0), Is.True);
     }
 
+    [Test]
+    public void TestIsValidNonNullPropertySignature()
+    {
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(StringFormatHelper.IsValidNonNullPropertySignature("Count", [], declaringTypeGenericParameterCount: 0), Is.True);
+        Assert.That(StringFormatHelper.IsValidNonNullPropertySignature(Indexer, [DeclaringTypeParameter], declaringTypeGenericParameterCount: 1), Is.True);
+        Assert.That(StringFormatHelper.IsValidNonNullPropertySignature("not valid", [], declaringTypeGenericParameterCount: 0), Is.False);
+        Assert.That(StringFormatHelper.IsValidNonNullPropertySignature(Indexer, [DeclaringTypeParameter], declaringTypeGenericParameterCount: 0), Is.False);
+    }
+
+    [Test]
+    public void TestIsValidNonNullPropertySignatureNullIdentifier()
+    {
+        string NullString = Sample.CreateNull<string>();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(StringFormatHelper.IsValidNonNullPropertySignature(NullString, [], declaringTypeGenericParameterCount: 0), Is.False);
+        Assert.That(StringFormatHelper.IsValidNonNullPropertySignature(NullString, [], Sample.NegativeCount), Is.False);
+    }
+
+    // With a valid identifier and no parameters, only the check of the count makes the result false.
+    [Test]
+    public void TestIsValidNonNullPropertySignatureNegativeDeclaringTypeCount()
+    {
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(StringFormatHelper.IsValidNonNullPropertySignature("Count", [], Sample.NegativeCount), Is.False);
+        Assert.That(StringFormatHelper.IsValidNonNullPropertySignature(Indexer, [IntType], Sample.NegativeCount), Is.False);
+    }
+
     [TestCase("Count", 0, "Count", new string[] { })]
     [TestCase("Item(System.Int32)", 0, "Item", new[] { IntType })]
     [TestCase("Item(`0,System.String[])", 1, "Item", new[] { DeclaringTypeParameter, StringArrayType })]

@@ -20,7 +20,7 @@ public static partial class StringFormatHelper
     /// <param name="declaringTypeGenericParameterCount">The total number of type parameters of the declaring type and of the types that contain it.</param>
     /// <exception cref="ArgumentNullException"><paramref name="identifier"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="declaringTypeGenericParameterCount"/> is negative.</exception>
-    /// <precondition cref="ArgumentException" condition="StringFormatHelper.IsValidPropertySignature(identifier, parameters, declaringTypeGenericParameterCount)"><paramref name="identifier"/> is not valid, or <paramref name="parameters"/> contains a <see langword="null"/> element or a string that is not a valid parameter.</precondition>
+    /// <precondition cref="ArgumentException" condition="StringFormatHelper.IsValidNonNullPropertySignature(identifier, parameters, declaringTypeGenericParameterCount)"><paramref name="identifier"/> is not valid, or <paramref name="parameters"/> contains a <see langword="null"/> element or a string that is not a valid parameter.</precondition>
     public static string ToPropertySignature(string identifier, ReadOnlySpan<string> parameters, int declaringTypeGenericParameterCount)
     {
         ArgumentNullException.ThrowIfNull(identifier);
@@ -44,7 +44,7 @@ public static partial class StringFormatHelper
     /// <param name="declaringTypeGenericParameterCount">The total number of type parameters of the declaring type and of the types that contain it.</param>
     /// <exception cref="ArgumentNullException">The identifier in <paramref name="parts"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="declaringTypeGenericParameterCount"/> is negative.</exception>
-    /// <precondition cref="ArgumentException" condition="StringFormatHelper.IsValidPropertySignature(parts.Identifier, parts.Parameters.AsSpan(), declaringTypeGenericParameterCount)">The values in <paramref name="parts"/> are not valid, as specified for <see cref="ToPropertySignature(string, ReadOnlySpan{string}, int)"/>.</precondition>
+    /// <precondition cref="ArgumentException" condition="StringFormatHelper.IsValidNonNullPropertySignature(parts.Identifier, parts.Parameters.AsSpan(), declaringTypeGenericParameterCount)">The values in <paramref name="parts"/> are not valid, as specified for <see cref="ToPropertySignature(string, ReadOnlySpan{string}, int)"/>.</precondition>
     public static string ToPropertySignature((string Identifier, ImmutableArray<string> Parameters) parts, int declaringTypeGenericParameterCount)
         => ToPropertySignature(parts.Identifier, parts.Parameters.AsSpan(), declaringTypeGenericParameterCount);
 
@@ -62,9 +62,22 @@ public static partial class StringFormatHelper
         ArgumentNullException.ThrowIfNull(identifier);
         ArgumentOutOfRangeException.ThrowIfNegative(declaringTypeGenericParameterCount);
 
-        return IsValidMemberIdentifier(identifier) &&
-               IsValidParameterList(parameters, declaringTypeGenericParameterCount, PropertyGenericParameterCount);
+        return IsValidNonNullPropertySignature(identifier, parameters, declaringTypeGenericParameterCount);
     }
+
+    /// <summary>
+    /// Checks whether values are valid for <see cref="ToPropertySignature(string, ReadOnlySpan{string}, int)"/>, without throwing for invalid arguments.
+    /// </summary>
+    /// <param name="identifier">The identifier, or an explicit implementation name.</param>
+    /// <param name="parameters">The parameters of an indexer, or an empty collection for a property that is not an indexer.</param>
+    /// <param name="declaringTypeGenericParameterCount">The total number of type parameters of the declaring type and of the types that contain it.</param>
+    /// <returns><see langword="true"/> if <paramref name="identifier"/> is not <see langword="null"/>, <paramref name="declaringTypeGenericParameterCount"/> is not negative, <paramref name="identifier"/> is valid and <paramref name="parameters"/> contains only valid parameters; otherwise, <see langword="false"/>.</returns>
+    /// <nothrow/>
+    public static bool IsValidNonNullPropertySignature(string identifier, ReadOnlySpan<string> parameters, int declaringTypeGenericParameterCount)
+        => identifier is not null &&
+           declaringTypeGenericParameterCount >= 0 &&
+           IsValidMemberIdentifier(identifier) &&
+           IsValidParameterList(parameters, declaringTypeGenericParameterCount, PropertyGenericParameterCount);
 
     /// <summary>
     /// Gets the identifier and the parameters of a property signature.
