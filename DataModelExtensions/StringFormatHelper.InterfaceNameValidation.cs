@@ -1,6 +1,7 @@
 namespace CSharpV.Models;
 
 using System;
+using CSharpV.StrykerTools;
 
 /// <content>
 /// Contains the methods that validate explicit implementation names and interface names.
@@ -21,7 +22,7 @@ public static partial class StringFormatHelper
     /// <param name="separatorIndex">The index of the last number sign, or -1 if there is none.</param>
     /// <precondition cref="ArgumentOutOfRangeException" condition="separatorIndex &gt;= -1 &amp;&amp; separatorIndex &lt; explicitImplementationName.Length"><paramref name="separatorIndex"/> is not in <paramref name="explicitImplementationName"/>.</precondition>
     private static bool IsValidExplicitImplementationNameAt(string explicitImplementationName, int separatorIndex)
-        => HasIndex(separatorIndex) &&
+        => separatorIndex.IsFound &&
            IdentifierHelper.IsValidIdentifierIn(explicitImplementationName.Length - separatorIndex - 1, explicitImplementationName, separatorIndex + 1) &&
            IsValidInterfaceNamedTypeIn(MaxNestingDepth, separatorIndex, explicitImplementationName, 0);
 
@@ -35,7 +36,7 @@ public static partial class StringFormatHelper
     /// <param name="start">The index where the part starts.</param>
     /// <precondition cref="ArgumentOutOfRangeException" condition="start &gt;= 0 &amp;&amp; length &lt;= text.Length - start"><paramref name="start"/> is negative, or the part ends after the end of <paramref name="text"/>.</precondition>
     private static bool IsValidInterfaceTypeIn(int maxNestingDepth, int length, string text, int start)
-        => HasLength(length) &&
+        => length.IsNonZero &&
            (text[start + length - 1] == NullableSuffix
                ? maxNestingDepth > 0 && IsValidInterfaceTypeIn(maxNestingDepth - 1, length - 1, text, start)
                : text[start + length - 1] == ArraySuffixEnd
@@ -53,7 +54,7 @@ public static partial class StringFormatHelper
     /// <param name="suffixStart">The index of the last left square bracket in the part, or -1 if there is none.</param>
     /// <precondition cref="ArgumentOutOfRangeException" condition="start &gt;= 0 &amp;&amp; length &gt; 0 &amp;&amp; length &lt;= text.Length - start &amp;&amp; (suffixStart == -1 || (suffixStart &gt;= start &amp;&amp; suffixStart - start &lt; length))"><paramref name="start"/> is negative, the part is empty or ends after the end of <paramref name="text"/>, or <paramref name="suffixStart"/> is not in the part.</precondition>
     private static bool IsValidInterfaceArrayTypeIn(int maxNestingDepth, int length, string text, int start, int suffixStart)
-        => HasIndex(suffixStart) &&
+        => suffixStart.IsFound &&
            start + length - suffixStart - 2 < MaxArrayRank &&
            AreCommasIn(start + length - suffixStart - 2, text, suffixStart + 1) &&
            maxNestingDepth > 0 &&
@@ -129,7 +130,7 @@ public static partial class StringFormatHelper
     /// <param name="argumentsStart">The index of the first left brace in the first part, or -1 if there is none.</param>
     /// <precondition cref="ArgumentOutOfRangeException" condition="index &gt;= 0 &amp;&amp; remaining &gt;= 0 &amp;&amp; remaining &lt;= text.Length - index &amp;&amp; partEnd &gt;= index &amp;&amp; partEnd - index &lt;= remaining &amp;&amp; (argumentsStart == -1 || (argumentsStart &gt;= index &amp;&amp; argumentsStart &lt; partEnd))"><paramref name="index"/> or <paramref name="remaining"/> is negative, the characters to check end after the end of <paramref name="text"/>, or <paramref name="partEnd"/> or <paramref name="argumentsStart"/> is not in them.</precondition>
     private static bool IsValidInterfacePartIn(int maxNestingDepth, int remaining, string text, int index, int partEnd, int argumentsStart)
-        => (!HasIndex(argumentsStart)
+        => (!argumentsStart.IsFound
                ? IdentifierHelper.IsValidIdentifierIn(partEnd - index, text, index)
                : text[partEnd - 1] == TypeArgumentsEnd &&
                  IdentifierHelper.IsValidIdentifierIn(argumentsStart - index, text, index) &&
@@ -147,7 +148,7 @@ public static partial class StringFormatHelper
     /// <param name="index">The index of the first character to check.</param>
     /// <precondition cref="ArgumentOutOfRangeException" condition="maxNestingDepth &gt; 0 &amp;&amp; index &gt;= 0 &amp;&amp; remaining &lt;= text.Length - index"><paramref name="maxNestingDepth"/> is not positive, <paramref name="index"/> is negative, or the characters to check end after the end of <paramref name="text"/>.</precondition>
     private static bool AreValidInterfaceTypeArgumentsIn(int maxNestingDepth, int remaining, string text, int index)
-        => HasLength(remaining) &&
+        => remaining.IsNonZero &&
            AreValidInterfaceTypeArgumentsTo(maxNestingDepth, remaining, text, index, ItemEndIn(remaining, text, index, ListSeparator, 0));
 
     /// <summary>

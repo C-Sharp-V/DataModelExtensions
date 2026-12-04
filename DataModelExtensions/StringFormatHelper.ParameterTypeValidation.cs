@@ -1,6 +1,7 @@
 namespace CSharpV.Models;
 
 using System;
+using CSharpV.StrykerTools;
 
 /// <content>
 /// Contains the methods that validate parameters and parameter types.
@@ -80,7 +81,7 @@ public static partial class StringFormatHelper
                                            int declaringTypeGenericParameterCount,
                                            int methodGenericParameterCount,
                                            int suffixStart)
-        => HasIndex(suffixStart) &&
+        => suffixStart.IsFound &&
            IsValidArrayBoundsIn(start + length - suffixStart - 2, text, suffixStart + 1) &&
            maxNestingDepth > 0 &&
            IsValidParameterTypeIn(maxNestingDepth - 1, suffixStart - start, text, start, declaringTypeGenericParameterCount, methodGenericParameterCount);
@@ -133,7 +134,7 @@ public static partial class StringFormatHelper
     /// <param name="markerIndex">The index of the first occurrence of the marker, or a negative value if there is none.</param>
     /// <precondition cref="ArgumentOutOfRangeException" condition="start &gt;= 0 &amp;&amp; (markerIndex &lt; 0 || markerIndex &gt;= start)"><paramref name="start"/> is negative, or <paramref name="markerIndex"/> is before <paramref name="start"/>.</precondition>
     private static int HeadLength(int length, int start, int markerIndex)
-        => HasIndex(markerIndex) ? markerIndex - start : length;
+        => markerIndex.IsFound ? markerIndex - start : length;
 
     /// <summary>
     /// Checks whether a part of a string is a valid named type: a namespace qualified name, then type segments.
@@ -153,7 +154,7 @@ public static partial class StringFormatHelper
                                            int declaringTypeGenericParameterCount,
                                            int methodGenericParameterCount,
                                            int namespaceEnd)
-        => HasIndex(namespaceEnd) &&
+        => namespaceEnd.IsFound &&
            IdentifierHelper.IsValidIdentifierListIn(namespaceEnd - start, text, start, Separator) &&
            AreValidTypeSegmentsIn(maxNestingDepth, start + length - namespaceEnd - 1, text, namespaceEnd + 1, declaringTypeGenericParameterCount, methodGenericParameterCount);
 
@@ -222,7 +223,7 @@ public static partial class StringFormatHelper
                                              int methodGenericParameterCount,
                                              int segmentEnd,
                                              int argumentsStart)
-        => (!HasIndex(argumentsStart)
+        => (!argumentsStart.IsFound
                ? IdentifierHelper.IsValidIdentifierIn(segmentEnd - index, text, index)
                : text[segmentEnd - 1] == TypeArgumentsEnd &&
                  IdentifierHelper.IsValidIdentifierIn(argumentsStart - index, text, index) &&
@@ -247,7 +248,7 @@ public static partial class StringFormatHelper
                                                 int index,
                                                 int declaringTypeGenericParameterCount,
                                                 int methodGenericParameterCount)
-        => HasLength(remaining) &&
+        => remaining.IsNonZero &&
            AreValidTypeArgumentsTo(maxNestingDepth, remaining, text, index, declaringTypeGenericParameterCount, methodGenericParameterCount, ItemEndIn(remaining, text, index, ListSeparator, 0));
 
     /// <summary>

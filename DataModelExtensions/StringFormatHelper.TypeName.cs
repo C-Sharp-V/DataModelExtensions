@@ -3,6 +3,7 @@ namespace CSharpV.Models;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using CSharpV.StrykerTools;
 
 /// <content>
 /// Contains the methods for type names.
@@ -137,7 +138,7 @@ public static partial class StringFormatHelper
     private static bool TryParseTypeSegment(string text, out TypeSegment segment)
     {
         int BacktickIndex = text.IndexOf(Backtick, StringComparison.Ordinal);
-        bool IsGeneric = HasIndex(BacktickIndex);
+        bool IsGeneric = BacktickIndex.IsFound;
 
         string Identifier = IsGeneric ? text[..BacktickIndex] : text;
         int GenericParameterCount = 0;

@@ -14,7 +14,7 @@
         <Product />
         <Title>C#V DataModel Extensions</Title>
         <Description>Extensions for the data model used in C#V components.</Description>
-        <Copyright>Copyright © 2026 David Le Bansais</Copyright>
+        <Copyright>Copyright © 2026 C-Sharp-V</Copyright>
         <AssemblyVersion>5.0.1.19</AssemblyVersion>
         <FileVersion>5.0.1.19</FileVersion>
         <RepositoryUrl>https://github.com/C-Sharp-V/DataModelExtensions</RepositoryUrl>
@@ -82,6 +82,7 @@
     <ItemGroup>
         <PackageReference Include="C-Sharp-V.DataModel-Debug" Version="7.0.0" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
         <PackageReference Include="C-Sharp-V.DataModel" Version="7.0.0" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.StrykerTools" Version="1.1.0" />
     </ItemGroup>
 
     <ItemGroup>

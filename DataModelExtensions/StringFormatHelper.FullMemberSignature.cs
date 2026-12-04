@@ -2,6 +2,7 @@ namespace CSharpV.Models;
 
 using System;
 using System.Collections.Immutable;
+using CSharpV.StrykerTools;
 
 /// <content>
 /// Contains the methods for full member signatures.
@@ -79,9 +80,9 @@ public static partial class StringFormatHelper
     private static bool HasParameterStart(string text, out int separatorIndex)
     {
         int ParametersIndex = text.IndexOfAny([ParametersStart, ReturnTypeStart]);
-        string Head = HasIndex(ParametersIndex) ? text[..ParametersIndex] : text;
+        string Head = ParametersIndex.IsFound ? text[..ParametersIndex] : text;
         separatorIndex = Head.LastIndexOf(Separator);
 
-        return HasIndex(separatorIndex);
+        return separatorIndex.IsFound;
     }
 }

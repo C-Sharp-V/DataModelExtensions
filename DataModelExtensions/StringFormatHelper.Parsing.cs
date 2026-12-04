@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using CSharpV.StrykerTools;
 
 /// <content>
 /// Contains the parsing and validation methods shared by all formats.
@@ -36,7 +37,7 @@ public static partial class StringFormatHelper
     {
         int SeparatorIndex = GetNamespaceEnd(text, marker);
 
-        if (HasIndex(SeparatorIndex) && IsValidNamespaceQualifiedName(text[..SeparatorIndex]))
+        if (SeparatorIndex.IsFound && IsValidNamespaceQualifiedName(text[..SeparatorIndex]))
         {
             namespaceQualifiedName = text[..SeparatorIndex];
             name = text[(SeparatorIndex + 1)..];
@@ -55,7 +56,7 @@ public static partial class StringFormatHelper
     private static int GetNamespaceEnd(string text, char marker)
     {
         int MarkerIndex = text.IndexOf(marker, StringComparison.Ordinal);
-        string Head = HasIndex(MarkerIndex) ? text[..MarkerIndex] : text;
+        string Head = MarkerIndex.IsFound ? text[..MarkerIndex] : text;
 
         return Head.LastIndexOf(Separator);
     }
@@ -64,7 +65,7 @@ public static partial class StringFormatHelper
     {
         int StartIndex = text.IndexOf(start, StringComparison.Ordinal);
 
-        if (!HasIndex(StartIndex))
+        if (!StartIndex.IsFound)
         {
             head = text;
             argumentList = [];
@@ -150,12 +151,4 @@ public static partial class StringFormatHelper
         if (!IsValidParameterList(parameters, declaringTypeGenericParameterCount, methodGenericParameterCount))
             throw new ArgumentException($"'{string.Join(ListSeparator, parameters.ToArray())}' contains an invalid parameter.", parameterName);
     }
-
-    // Stryker disable once Equality : an index of zero leaves an empty string, which is rejected later.
-    private static bool HasIndex(int index)
-        => index >= 0;
-
-    // Stryker disable once Equality : an index of zero leaves an empty string, which is rejected later.
-    private static bool HasLength(int length)
-        => length > 0;
 }

@@ -3,6 +3,7 @@ namespace CSharpV.Models;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using CSharpV.StrykerTools;
 
 /// <content>
 /// Contains the methods for method signatures.
@@ -131,7 +132,7 @@ public static partial class StringFormatHelper
     private static void SplitReturnType(string methodSignature, out string methodNameAndParameters, out bool hasReturnType, out string returnType)
     {
         int ReturnTypeIndex = methodSignature.IndexOf(ReturnTypeStart, StringComparison.Ordinal);
-        hasReturnType = HasIndex(ReturnTypeIndex);
+        hasReturnType = ReturnTypeIndex.IsFound;
 
         methodNameAndParameters = hasReturnType ? methodSignature[..ReturnTypeIndex] : methodSignature;
         returnType = hasReturnType ? methodSignature[(ReturnTypeIndex + 1)..] : string.Empty;
@@ -140,7 +141,7 @@ public static partial class StringFormatHelper
     private static bool TryParseMethodName(string methodName, out string identifier, out int methodGenericParameterCount)
     {
         int BacktickIndex = methodName.IndexOf(DoubleBacktick, StringComparison.Ordinal);
-        bool IsGeneric = HasIndex(BacktickIndex);
+        bool IsGeneric = BacktickIndex.IsFound;
 
         identifier = IsGeneric ? methodName[..BacktickIndex] : methodName;
         methodGenericParameterCount = 0;
