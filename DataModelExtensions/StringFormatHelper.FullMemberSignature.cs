@@ -68,12 +68,11 @@ public static partial class StringFormatHelper
             return true;
         }
 
-        // Stryker disable String,Boolean : the outputs are not read when the method returns false, and returning true with empty outputs is rejected later.
-        fullTypeName = string.Empty;
-        memberSignature = string.Empty;
-        return false;
+        fullTypeName = string.None;
+        memberSignature = string.None;
 
-        // Stryker restore String,Boolean
+        // Stryker disable once Boolean : returning true with empty outputs is rejected later.
+        return false;
     }
 
     // Parameter types and return types contain separators too, so the search stops at the start of the parameters or of the return type.
