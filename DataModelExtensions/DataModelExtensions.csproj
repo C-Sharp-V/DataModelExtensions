@@ -8,15 +8,15 @@
 
         <AssemblyName>CSharpV.DataModelExtensions</AssemblyName>
         <RootNamespace>CSharpV.Models</RootNamespace>
-        <Version>5.0.3</Version>
+        <Version>5.0.4</Version>
         <Authors>David Le Bansais</Authors>
         <Company>C-Sharp-V</Company>
         <Product />
         <Title>C#V DataModel Extensions</Title>
         <Description>Extensions for the data model used in C#V components.</Description>
         <Copyright>Copyright © 2026 C-Sharp-V</Copyright>
-        <AssemblyVersion>5.0.3.21</AssemblyVersion>
-        <FileVersion>5.0.3.21</FileVersion>
+        <AssemblyVersion>5.0.4.22</AssemblyVersion>
+        <FileVersion>5.0.4.22</FileVersion>
         <RepositoryUrl>https://github.com/C-Sharp-V/DataModelExtensions</RepositoryUrl>
         <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
 
@@ -80,8 +80,8 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="C-Sharp-V.DataModel-Debug" Version="7.0.0" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
-        <PackageReference Include="C-Sharp-V.DataModel" Version="7.0.0" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModel-Debug" Version="7.0.1" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModel" Version="7.0.1" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
         <PackageReference Include="C-Sharp-V.StrykerTools" Version="1.5.1" PrivateAssets="All" />
     </ItemGroup>
 
