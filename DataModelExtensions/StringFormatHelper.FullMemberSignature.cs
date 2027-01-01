@@ -68,11 +68,11 @@ public static partial class StringFormatHelper
             return true;
         }
 
-        fullTypeName = string.None;
-        memberSignature = string.None;
+        fullTypeName = Always.EmptyString;
+        memberSignature = Always.EmptyString;
 
-        // Stryker disable once Boolean : returning true with empty outputs is rejected later.
-        return false;
+        // Returning true with empty outputs would be rejected later.
+        return Always.False;
     }
 
     // Parameter types and return types contain separators too, so the search stops at the start of the parameters or of the return type.

@@ -44,11 +44,11 @@ public static partial class StringFormatHelper
             return true;
         }
 
-        namespaceQualifiedName = string.None;
-        name = string.None;
+        namespaceQualifiedName = Always.EmptyString;
+        name = Always.EmptyString;
 
-        // Stryker disable once Boolean : returning true with empty outputs is rejected later.
-        return false;
+        // Returning true with empty outputs would be rejected later.
+        return Always.False;
     }
 
     // The index of the last dot before the first occurrence of the marker, or -1 if there is none.
