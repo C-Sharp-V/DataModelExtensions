@@ -51,9 +51,10 @@ public static partial class StringFormatHelper
     /// <param name="segments">The type segments, with their type arguments.</param>
     /// <param name="declaringTypeGenericParameterCount">The total number of type parameters of the declaring type and of the types that contain it.</param>
     /// <param name="methodGenericParameterCount">The number of type parameters of the method.</param>
+    /// <precondition cref="ArgumentException" condition="Proof.Split(namespaceQualifiedName, '.').All(x =&gt; IdentifierHelper.IsValidIdentifier(x))"><paramref name="namespaceQualifiedName"/> is not a valid namespace qualified name.</precondition>
+    /// <precondition cref="ArgumentException" condition="segments.Length &gt; 0 &amp;&amp; segments.Content.All(x =&gt; x is not null &amp;&amp; x.Identifier is not null &amp;&amp; IdentifierHelper.IsValidIdentifier(x.Identifier) &amp;&amp; x.TypeArguments.All(y =&gt; y is not null &amp;&amp; Proof.Succeeds(StringFormatHelper.IsValidElementType(y, declaringTypeGenericParameterCount, methodGenericParameterCount)))) &amp;&amp; (segments.Length == 1 || segments[0].TypeArguments.Length &gt; 0)"><paramref name="segments"/> is empty, contains a <see langword="null"/> element, an element whose identifier is not a valid identifier or whose type arguments contain a <see langword="null"/> element or a string that is not a valid parameter type, has more than one element and a first element with no type arguments, or the nesting depth of the result exceeds <see cref="MaxNestingDepth"/>.</precondition>
     /// <exception cref="ArgumentNullException"><paramref name="namespaceQualifiedName"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="declaringTypeGenericParameterCount"/> or <paramref name="methodGenericParameterCount"/> is negative.</exception>
-    /// <precondition cref="ArgumentException" condition="StringFormatHelper.IsValidNamespaceQualifiedName(namespaceQualifiedName) &amp;&amp; StringFormatHelper.AreValidParameterTypeSegments(segments, declaringTypeGenericParameterCount, methodGenericParameterCount)"><paramref name="namespaceQualifiedName"/> is not a valid namespace qualified name, <paramref name="segments"/> is empty, contains a <see langword="null"/> element, an element whose identifier is not a valid identifier or whose type arguments contain a <see langword="null"/> element or a string that is not a valid parameter type, has more than one element and a first element with no type arguments, or the nesting depth of the result exceeds <see cref="MaxNestingDepth"/>.</precondition>
     public static string ToParameterType(string namespaceQualifiedName,
                                          ReadOnlySpan<ParameterTypeSegment> segments,
                                          int declaringTypeGenericParameterCount,
@@ -72,42 +73,19 @@ public static partial class StringFormatHelper
             SegmentTextList.Add(ToParameterTypeSegment(Segment, declaringTypeGenericParameterCount, methodGenericParameterCount, nameof(segments)));
 
         return IsValidFirstParameterTypeSegment(segments)
-            ? $"{namespaceQualifiedName}{Separator}{string.Join(Separator, SegmentTextList)}"
+            ? $"{namespaceQualifiedName}{Separator}{string.Join(Separator, SegmentTextList.ToArray())}"
             : throw new ArgumentException("A parameter type with several type segments starts with a type segment that has type arguments.", nameof(segments));
-    }
-
-    /// <summary>
-    /// Checks whether type segments are valid for <see cref="ToParameterType(string, ReadOnlySpan{ParameterTypeSegment}, int, int)"/>.
-    /// </summary>
-    /// <param name="segments">The type segments, with their type arguments.</param>
-    /// <param name="declaringTypeGenericParameterCount">The total number of type parameters of the declaring type and of the types that contain it.</param>
-    /// <param name="methodGenericParameterCount">The number of type parameters of the method.</param>
-    /// <returns><see langword="true"/> if <paramref name="segments"/> is not empty, contains no <see langword="null"/> element, only elements whose identifier is a valid identifier and whose type arguments are valid parameter types, has a first element with type arguments if it has more than one element, and the nesting depth of the result does not exceed <see cref="MaxNestingDepth"/>; otherwise, <see langword="false"/>.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="declaringTypeGenericParameterCount"/> or <paramref name="methodGenericParameterCount"/> is negative.</exception>
-    public static bool AreValidParameterTypeSegments(ReadOnlySpan<ParameterTypeSegment> segments,
-                                                     int declaringTypeGenericParameterCount,
-                                                     int methodGenericParameterCount)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(declaringTypeGenericParameterCount);
-        ArgumentOutOfRangeException.ThrowIfNegative(methodGenericParameterCount);
-
-        if (segments.Length == 0)
-            return false;
-
-        foreach (ParameterTypeSegment Segment in segments)
-            if (!IsValidParameterTypeSegment(Segment, declaringTypeGenericParameterCount, methodGenericParameterCount))
-                return false;
-
-        return IsValidFirstParameterTypeSegment(segments);
     }
 
     /// <summary>
     /// Returns a parameter type built from either a type parameter index, or a namespace qualified name and type segments.
     /// </summary>
     /// <param name="parts">The type parameter index, the numbers of type parameters of the declaring type and of the method, the namespace qualified name and the type segments.</param>
+    /// <precondition cref="ArgumentException" condition="parts.TypeParameterIndex &lt; 0 || (parts.DeclaringTypeGenericParameterCount &gt; 0) != (parts.MethodGenericParameterCount &gt; 0)">The type parameter index in <paramref name="parts"/> is not negative, and the two numbers of type parameters are not such that exactly one of them is greater than zero.</precondition>
+    /// <precondition cref="ArgumentException" condition="parts.TypeParameterIndex &gt;= 0 || Proof.Split(parts.NamespaceQualifiedName, '.').All(x =&gt; IdentifierHelper.IsValidIdentifier(x))">The type parameter index in <paramref name="parts"/> is negative, and the namespace qualified name is not valid.</precondition>
+    /// <precondition cref="ArgumentException" condition="parts.TypeParameterIndex &gt;= 0 || (parts.Segments.Length &gt; 0 &amp;&amp; parts.Segments.All(x =&gt; x is not null &amp;&amp; x.Identifier is not null &amp;&amp; IdentifierHelper.IsValidIdentifier(x.Identifier) &amp;&amp; x.TypeArguments.All(y =&gt; y is not null &amp;&amp; Proof.Succeeds(StringFormatHelper.IsValidElementType(y, parts.DeclaringTypeGenericParameterCount, parts.MethodGenericParameterCount)))) &amp;&amp; (parts.Segments.Length == 1 || parts.Segments[0].TypeArguments.Length &gt; 0))">The type parameter index in <paramref name="parts"/> is negative, and the type segments are not valid, as specified for <see cref="ToParameterType(string, ReadOnlySpan{ParameterTypeSegment}, int, int)"/>.</precondition>
     /// <exception cref="ArgumentNullException">The type parameter index in <paramref name="parts"/> is negative, and the namespace qualified name is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The type parameter index in <paramref name="parts"/> is greater than or equal to the number of type parameters it applies to. Or the index is negative, and one of the two numbers of type parameters is negative.</exception>
-    /// <precondition cref="ArgumentException" condition="StringFormatHelper.IsValidParameterTypeParts(parts)">The type parameter index in <paramref name="parts"/> is not negative, and the two numbers of type parameters are not such that exactly one of them is greater than zero. Or the index is negative, and the namespace qualified name or the type segments are not valid, as specified for <see cref="ToParameterType(string, ReadOnlySpan{ParameterTypeSegment}, int, int)"/>.</precondition>
     public static string ToParameterType((int TypeParameterIndex,
                                           int DeclaringTypeGenericParameterCount,
                                           int MethodGenericParameterCount,
@@ -134,21 +112,22 @@ public static partial class StringFormatHelper
     }
 
     /// <summary>
-    /// Checks whether values are valid for <see cref="ToParameterType(ValueTuple{int, int, int, string, ImmutableArray{ParameterTypeSegment}})"/>.
+    /// Checks whether a string is a valid parameter type that can be a part of another parameter type: a type argument, the type of the elements of an array, or the type a pointer points to.
     /// </summary>
-    /// <param name="parts">The type parameter index, the numbers of type parameters of the declaring type and of the method, the namespace qualified name and the type segments.</param>
-    /// <returns>If the type parameter index in <paramref name="parts"/> is not negative, <see langword="true"/> if exactly one of the two numbers of type parameters is greater than zero. Otherwise, <see langword="true"/> if the namespace qualified name and the type segments are valid, as specified for <see cref="ToParameterType(string, ReadOnlySpan{ParameterTypeSegment}, int, int)"/>. In all other cases, <see langword="false"/>.</returns>
-    /// <exception cref="ArgumentNullException">The type parameter index in <paramref name="parts"/> is negative, and the namespace qualified name is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">The type parameter index in <paramref name="parts"/> is negative, the namespace qualified name is valid, and one of the two numbers of type parameters is negative.</exception>
-    public static bool IsValidParameterTypeParts((int TypeParameterIndex,
-                                                  int DeclaringTypeGenericParameterCount,
-                                                  int MethodGenericParameterCount,
-                                                  string NamespaceQualifiedName,
-                                                  ImmutableArray<ParameterTypeSegment> Segments) parts)
-        => parts.TypeParameterIndex >= 0
-            ? (parts.DeclaringTypeGenericParameterCount > 0) != (parts.MethodGenericParameterCount > 0)
-            : IsValidNamespaceQualifiedName(parts.NamespaceQualifiedName) &&
-              AreValidParameterTypeSegments(parts.Segments.AsSpan(), parts.DeclaringTypeGenericParameterCount, parts.MethodGenericParameterCount);
+    /// <param name="elementType">The string to check.</param>
+    /// <param name="declaringTypeGenericParameterCount">The number of type parameters of the declaring type.</param>
+    /// <param name="methodGenericParameterCount">The number of type parameters of the method.</param>
+    /// <returns><see langword="true"/> if <paramref name="elementType"/> is a valid parameter type, and its nesting depth is less than <see cref="MaxNestingDepth"/>; otherwise, <see langword="false"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="elementType"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="declaringTypeGenericParameterCount"/> or <paramref name="methodGenericParameterCount"/> is negative.</exception>
+    public static bool IsValidElementType(string elementType, int declaringTypeGenericParameterCount, int methodGenericParameterCount)
+    {
+        ArgumentNullException.ThrowIfNull(elementType);
+        ArgumentOutOfRangeException.ThrowIfNegative(declaringTypeGenericParameterCount);
+        ArgumentOutOfRangeException.ThrowIfNegative(methodGenericParameterCount);
+
+        return IsValidElementType(elementType, declaringTypeGenericParameterCount, methodGenericParameterCount, MaxNestingDepth);
+    }
 
     /// <summary>
     /// Gets either the type parameter index, or the namespace qualified name and the type segments of a parameter type.
@@ -236,16 +215,26 @@ public static partial class StringFormatHelper
             : Identifier;
     }
 
-    private static bool IsValidParameterTypeSegment(ParameterTypeSegment segment,
-                                                    int declaringTypeGenericParameterCount,
-                                                    int methodGenericParameterCount)
-        => segment is not null &&
-           segment.Identifier is not null &&
-           IdentifierHelper.IsValidIdentifier(segment.Identifier) &&
-           IsValidTypeArgumentList(segment.TypeArguments.AsSpan(), declaringTypeGenericParameterCount, methodGenericParameterCount, MaxNestingDepth);
-
     private static bool IsValidFirstParameterTypeSegment(ReadOnlySpan<ParameterTypeSegment> segments)
         => segments.Length == 1 || segments[0].TypeArguments.Length > 0;
+
+    // The namespace split makes the first type segment the one with type arguments, if any has them, so the rule on the first segment always holds here.
+    private static bool AreValidParameterTypeSegments(string text, int declaringTypeGenericParameterCount, int methodGenericParameterCount, int maxNestingDepth)
+    {
+        foreach (string SegmentText in SplitList(text, Separator))
+        {
+            SplitArguments(SegmentText, TypeArgumentsStart, TypeArgumentsEnd, out string Identifier, out List<string> TypeArgumentList);
+            ImmutableArray<string> TypeArguments = [.. TypeArgumentList];
+
+            if (!IdentifierHelper.IsValidIdentifier(Identifier) ||
+                !IsValidTypeArgumentList(TypeArguments.AsSpan(), declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     // Type arguments add one level to the nesting depth of the parameter type that contains them, so they are validated with a limit one level lower.
     private static bool IsValidTypeArgumentList(ReadOnlySpan<string> typeArguments,
@@ -260,7 +249,7 @@ public static partial class StringFormatHelper
             return false;
 
         foreach (string TypeArgument in typeArguments)
-            if (TypeArgument is null || !IsValidParameterType(TypeArgument, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth - 1))
+            if (!IsValidParameterType(TypeArgument, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth - 1))
                 return false;
 
         return true;
@@ -275,11 +264,27 @@ public static partial class StringFormatHelper
             throw new ArgumentException($"'{string.Join(ListSeparator, typeArguments.ToArray())}' contains a parameter type that is invalid or nested too deeply.", parameterName);
     }
 
+    // A parameter type without suffix never ends with a suffix character, so the last character tells which form the parameter type has.
     private static bool IsValidParameterType(string parameterType,
                                              int declaringTypeGenericParameterCount,
                                              int methodGenericParameterCount,
                                              int maxNestingDepth)
-        => IsValidParameterTypeIn(maxNestingDepth, parameterType.Length, parameterType, 0, declaringTypeGenericParameterCount, methodGenericParameterCount);
+        => parameterType.EndsWith(ArraySuffixEnd)
+            ? TryParseArrayParameterType(parameterType, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth, out _)
+            : parameterType.EndsWith(PointerSuffix)
+                ? TryParsePointerParameterType(parameterType, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth, out _)
+                : IsValidNamedParameterType(parameterType, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth);
+
+    private static bool IsValidNamedParameterType(string parameterType,
+                                                  int declaringTypeGenericParameterCount,
+                                                  int methodGenericParameterCount,
+                                                  int maxNestingDepth)
+        => parameterType.StartsWith(DoubleBacktick, StringComparison.Ordinal)
+            ? IsValidTypeParameterIndex(parameterType[DoubleBacktick.Length..], methodGenericParameterCount)
+            : parameterType.StartsWith(Backtick)
+                ? IsValidTypeParameterIndex(parameterType[1..], declaringTypeGenericParameterCount)
+                : TrySplitNamespace(parameterType, TypeArgumentsStart, out _, out string TypeSegments) &&
+                  AreValidParameterTypeSegments(TypeSegments, declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth);
 
     // A suffix adds one level to the nesting depth of the parameter type that contains it, so the element type is validated with a limit one level lower.
     private static bool IsValidElementType(string elementType,
@@ -297,4 +302,7 @@ public static partial class StringFormatHelper
         if (!IsValidElementType(elementType, declaringTypeGenericParameterCount, methodGenericParameterCount, MaxNestingDepth))
             throw new ArgumentException($"'{elementType}' is not a valid parameter type, or is nested too deeply.", parameterName);
     }
+
+    private static bool IsValidTypeParameterIndex(string text, int genericParameterCount)
+        => TryParseNumber(text, minimum: 0, out int TypeParameterIndex) && TypeParameterIndex < genericParameterCount;
 }

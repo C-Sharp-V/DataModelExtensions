@@ -84,10 +84,8 @@ internal class PropertySignatureTest
     [TestCase("")]
     public void TestToInvalidIdentifier(string identifier)
     {
-        using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(() => StringFormatHelper.ToPropertySignature(identifier, [], declaringTypeGenericParameterCount: 0),
                     Throws.ArgumentException.With.Message.EqualTo($"'{identifier}' is not a valid identifier. (Parameter 'identifier')"));
-        Assert.That(StringFormatHelper.IsValidPropertySignature(identifier, [], declaringTypeGenericParameterCount: 0), Is.False);
     }
 
     [TestCase(DeclaringTypeParameter, 0)]
@@ -97,10 +95,8 @@ internal class PropertySignatureTest
     [TestCase("", 0)]
     public void TestToInvalidParameter(string parameter, int declaringTypeGenericParameterCount)
     {
-        using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(() => StringFormatHelper.ToPropertySignature(Indexer, [StringType, parameter], declaringTypeGenericParameterCount),
                     Throws.ArgumentException.With.Message.EqualTo($"'System.String,{parameter}' contains an invalid parameter. (Parameter 'parameters')"));
-        Assert.That(StringFormatHelper.IsValidPropertySignature(Indexer, [StringType, parameter], declaringTypeGenericParameterCount), Is.False);
     }
 
     [Test]
@@ -108,10 +104,8 @@ internal class PropertySignatureTest
     {
         string NullString = Sample.CreateNull<string>();
 
-        using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(() => StringFormatHelper.ToPropertySignature(Indexer, [StringType, NullString], declaringTypeGenericParameterCount: 0),
                     Throws.ArgumentException.With.Message.EqualTo("The collection contains a null element. (Parameter 'parameters')"));
-        Assert.That(StringFormatHelper.IsValidPropertySignature(Indexer, [StringType, NullString], declaringTypeGenericParameterCount: 0), Is.False);
     }
 
     [Test]
@@ -124,11 +118,7 @@ internal class PropertySignatureTest
                     Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("identifier"));
         Assert.That(() => StringFormatHelper.ToPropertySignature((NullString, []), declaringTypeGenericParameterCount: 0),
                     Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("identifier"));
-        Assert.That(() => StringFormatHelper.IsValidPropertySignature(NullString, [], declaringTypeGenericParameterCount: 0),
-                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("identifier"));
         Assert.That(() => StringFormatHelper.ToPropertySignature(NullString, [], Sample.NegativeCount),
-                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("identifier"));
-        Assert.That(() => StringFormatHelper.IsValidPropertySignature(NullString, [], Sample.NegativeCount),
                     Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("identifier"));
     }
 
@@ -137,8 +127,6 @@ internal class PropertySignatureTest
     {
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(() => StringFormatHelper.ToPropertySignature(Indexer, [IntType], Sample.NegativeCount),
-                    Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentOutOfRangeException.ParamName)).EqualTo("declaringTypeGenericParameterCount"));
-        Assert.That(() => StringFormatHelper.IsValidPropertySignature(Indexer, [IntType], Sample.NegativeCount),
                     Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentOutOfRangeException.ParamName)).EqualTo("declaringTypeGenericParameterCount"));
         Assert.That(() => StringFormatHelper.TryParsePropertySignature(Indexer, Sample.NegativeCount, out _),
                     Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentOutOfRangeException.ParamName)).EqualTo("declaringTypeGenericParameterCount"));
@@ -152,49 +140,8 @@ internal class PropertySignatureTest
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(() => StringFormatHelper.ToPropertySignature(identifier, [], Sample.NegativeCount),
                     Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentOutOfRangeException.ParamName)).EqualTo("declaringTypeGenericParameterCount"));
-        Assert.That(() => StringFormatHelper.IsValidPropertySignature(identifier, [], Sample.NegativeCount),
-                    Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentOutOfRangeException.ParamName)).EqualTo("declaringTypeGenericParameterCount"));
         Assert.That(() => StringFormatHelper.TryParsePropertySignature(identifier, Sample.NegativeCount, out _),
                     Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentOutOfRangeException.ParamName)).EqualTo("declaringTypeGenericParameterCount"));
-    }
-
-    [Test]
-    public void TestIsValidPropertySignature()
-    {
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(StringFormatHelper.IsValidPropertySignature("Count", [], declaringTypeGenericParameterCount: 0), Is.True);
-        Assert.That(StringFormatHelper.IsValidPropertySignature(Indexer, [DeclaringTypeParameter], declaringTypeGenericParameterCount: 1), Is.True);
-        Assert.That(StringFormatHelper.IsValidPropertySignature("Count", default, declaringTypeGenericParameterCount: 0), Is.True);
-        Assert.That(StringFormatHelper.IsValidPropertySignature("Count", default(ImmutableArray<string>).AsSpan(), declaringTypeGenericParameterCount: 0), Is.True);
-    }
-
-    [Test]
-    public void TestIsValidNonNullPropertySignature()
-    {
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(StringFormatHelper.IsValidNonNullPropertySignature("Count", [], declaringTypeGenericParameterCount: 0), Is.True);
-        Assert.That(StringFormatHelper.IsValidNonNullPropertySignature(Indexer, [DeclaringTypeParameter], declaringTypeGenericParameterCount: 1), Is.True);
-        Assert.That(StringFormatHelper.IsValidNonNullPropertySignature("not valid", [], declaringTypeGenericParameterCount: 0), Is.False);
-        Assert.That(StringFormatHelper.IsValidNonNullPropertySignature(Indexer, [DeclaringTypeParameter], declaringTypeGenericParameterCount: 0), Is.False);
-    }
-
-    [Test]
-    public void TestIsValidNonNullPropertySignatureNullIdentifier()
-    {
-        string NullString = Sample.CreateNull<string>();
-
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(StringFormatHelper.IsValidNonNullPropertySignature(NullString, [], declaringTypeGenericParameterCount: 0), Is.False);
-        Assert.That(StringFormatHelper.IsValidNonNullPropertySignature(NullString, [], Sample.NegativeCount), Is.False);
-    }
-
-    // With a valid identifier and no parameters, only the check of the count makes the result false.
-    [Test]
-    public void TestIsValidNonNullPropertySignatureNegativeDeclaringTypeCount()
-    {
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(StringFormatHelper.IsValidNonNullPropertySignature("Count", [], Sample.NegativeCount), Is.False);
-        Assert.That(StringFormatHelper.IsValidNonNullPropertySignature(Indexer, [IntType], Sample.NegativeCount), Is.False);
     }
 
     [TestCase("Count", 0, "Count", new string[] { })]

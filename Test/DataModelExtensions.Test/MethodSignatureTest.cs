@@ -754,12 +754,9 @@ internal class MethodSignatureTest
     [TestCase("Fill", 0, new[] { RowType, GridParameter }, "", 0)]
     [TestCase("op_Implicit", 0, new[] { MoneyType }, DecimalType, 0)]
     [TestCase("System#IDisposable#Dispose", 0, new string[] { }, "", 0)]
-    public void TestIsValidMethodSignature(string identifier, int methodGenericParameterCount, string[] parameters, string returnType, int declaringTypeGenericParameterCount)
-    {
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(StringFormatHelper.IsValidMethodSignature(identifier, methodGenericParameterCount, parameters, returnType, declaringTypeGenericParameterCount), Is.True);
-        Assert.That(() => StringFormatHelper.ToMethodSignature(identifier, methodGenericParameterCount, parameters, returnType, declaringTypeGenericParameterCount), Throws.Nothing);
-    }
+    public void TestToValidParts(string identifier, int methodGenericParameterCount, string[] parameters, string returnType, int declaringTypeGenericParameterCount)
+        => Assert.That(() => StringFormatHelper.ToMethodSignature(identifier, methodGenericParameterCount, parameters, returnType, declaringTypeGenericParameterCount),
+                       Throws.Nothing);
 
     [TestCase("1x", 0, new string[] { }, "", 0, "'1x' is not a valid identifier. (Parameter 'identifier')")]
     [TestCase("M``1", 0, new string[] { }, "", 0, "'M``1' is not a valid identifier. (Parameter 'identifier')")]
@@ -776,68 +773,12 @@ internal class MethodSignatureTest
     [TestCase("op_Implicit", 0, new[] { MoneyType }, "System.Decimal@", 0, "'System.Decimal@' is not a valid parameter type, or is nested too deeply. (Parameter 'returnType')")]
     [TestCase("op_Implicit", 0, new[] { MoneyType }, "`0", 0, "'`0' is not a valid parameter type, or is nested too deeply. (Parameter 'returnType')")]
     [TestCase("Parse", 0, new[] { MoneyType }, DecimalType, 1, "Only a conversion operator has a return type. (Parameter 'returnType')")]
-    public void TestIsValidMethodSignatureInvalid(string identifier,
-                                                  int methodGenericParameterCount,
-                                                  string[] parameters,
-                                                  string returnType,
-                                                  int declaringTypeGenericParameterCount,
-                                                  string expectedMessage)
-    {
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(StringFormatHelper.IsValidMethodSignature(identifier, methodGenericParameterCount, parameters, returnType, declaringTypeGenericParameterCount), Is.False);
-        Assert.That(() => StringFormatHelper.ToMethodSignature(identifier, methodGenericParameterCount, parameters, returnType, declaringTypeGenericParameterCount), Throws.ArgumentException.With.Message.EqualTo(expectedMessage));
-    }
-
-    [Test]
-    public void TestIsValidMethodSignatureNullParameter()
-    {
-        string NullString = Sample.CreateNull<string>();
-
-        Assert.That(StringFormatHelper.IsValidMethodSignature("Parse", methodGenericParameterCount: 0, [StringType, NullString], returnType: string.Empty, declaringTypeGenericParameterCount: 0), Is.False);
-    }
-
-    [Test]
-    public void TestIsValidMethodSignatureDefaultParameters()
-    {
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(StringFormatHelper.IsValidMethodSignature("Clone", methodGenericParameterCount: 0, default, returnType: string.Empty, declaringTypeGenericParameterCount: 0), Is.True);
-        Assert.That(StringFormatHelper.IsValidMethodSignature("Clone", methodGenericParameterCount: 0, default(ImmutableArray<string>).AsSpan(), returnType: string.Empty, declaringTypeGenericParameterCount: 0), Is.True);
-    }
-
-    [Test]
-    public void TestIsValidMethodSignatureNullArguments()
-    {
-        string NullString = Sample.CreateNull<string>();
-
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => StringFormatHelper.IsValidMethodSignature(NullString, methodGenericParameterCount: 0, [], returnType: string.Empty, declaringTypeGenericParameterCount: 0),
-                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("identifier"));
-        Assert.That(() => StringFormatHelper.IsValidMethodSignature("Parse", methodGenericParameterCount: 0, [], NullString, declaringTypeGenericParameterCount: 0),
-                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("returnType"));
-    }
-
-    [Test]
-    public void TestIsValidMethodSignatureNullIdentifierCheckedFirst()
-    {
-        string NullIdentifier = Sample.CreateNull<string>();
-        string NullReturnType = Sample.CreateNull<string>();
-
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => StringFormatHelper.IsValidMethodSignature(NullIdentifier, methodGenericParameterCount: 0, [], NullReturnType, declaringTypeGenericParameterCount: 0),
-                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("identifier"));
-        Assert.That(() => StringFormatHelper.IsValidMethodSignature(NullIdentifier, Sample.NegativeCount, [], returnType: string.Empty, declaringTypeGenericParameterCount: 0),
-                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("identifier"));
-        Assert.That(() => StringFormatHelper.IsValidMethodSignature(NullIdentifier, methodGenericParameterCount: 0, [], returnType: string.Empty, Sample.NegativeCount),
-                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("identifier"));
-    }
-
-    [Test]
-    public void TestIsValidMethodSignatureNegativeCounts()
-    {
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => StringFormatHelper.IsValidMethodSignature("Parse", Sample.NegativeCount, [], returnType: string.Empty, declaringTypeGenericParameterCount: 0),
-                    Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentOutOfRangeException.ParamName)).EqualTo("methodGenericParameterCount"));
-        Assert.That(() => StringFormatHelper.IsValidMethodSignature("Parse", methodGenericParameterCount: 0, [], returnType: string.Empty, Sample.NegativeCount),
-                    Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentOutOfRangeException.ParamName)).EqualTo("declaringTypeGenericParameterCount"));
-    }
+    public void TestToInvalidParts(string identifier,
+                                   int methodGenericParameterCount,
+                                   string[] parameters,
+                                   string returnType,
+                                   int declaringTypeGenericParameterCount,
+                                   string expectedMessage)
+        => Assert.That(() => StringFormatHelper.ToMethodSignature(identifier, methodGenericParameterCount, parameters, returnType, declaringTypeGenericParameterCount),
+                       Throws.ArgumentException.With.Message.EqualTo(expectedMessage));
 }

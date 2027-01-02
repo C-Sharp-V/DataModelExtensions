@@ -13,8 +13,9 @@ public static partial class StringFormatHelper
     /// </summary>
     /// <param name="namespaceQualifiedName">The namespace qualified name.</param>
     /// <param name="segments">The type segments.</param>
+    /// <precondition cref="ArgumentException" condition="Proof.Split(namespaceQualifiedName, '.').All(x =&gt; IdentifierHelper.IsValidIdentifier(x))"><paramref name="namespaceQualifiedName"/> is not a valid namespace qualified name.</precondition>
+    /// <precondition cref="ArgumentException" condition="segments.Length &gt; 0 &amp;&amp; segments.Content.All(x =&gt; x is not null &amp;&amp; x.Identifier is not null &amp;&amp; IdentifierHelper.IsValidIdentifier(x.Identifier) &amp;&amp; x.GenericParameterCount &gt;= 0) &amp;&amp; (segments.Length == 1 || segments[0].GenericParameterCount &gt; 0) &amp;&amp; Proof.Fits(segments.Content.Sum(x =&gt; x.GenericParameterCount))"><paramref name="segments"/> is not valid for <see cref="ToTypeName(ReadOnlySpan{TypeSegment})"/>.</precondition>
     /// <exception cref="ArgumentNullException"><paramref name="namespaceQualifiedName"/> is <see langword="null"/>.</exception>
-    /// <precondition cref="ArgumentException" condition="StringFormatHelper.IsValidNonNullNamespaceQualifiedName(namespaceQualifiedName) &amp;&amp; StringFormatHelper.AreValidTypeSegments(segments)"><paramref name="namespaceQualifiedName"/> is not a valid namespace qualified name, or <paramref name="segments"/> is not valid for <see cref="ToTypeName(ReadOnlySpan{TypeSegment})"/>.</precondition>
     public static string ToDeclaringTypeSignature(string namespaceQualifiedName, params ReadOnlySpan<TypeSegment> segments)
     {
         ThrowIfInvalidNamespace(namespaceQualifiedName);

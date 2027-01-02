@@ -3,7 +3,6 @@ namespace CSharpV.Models;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Linq;
 
 /// <content>
 /// Contains the extension for <see cref="TypeContract"/>.

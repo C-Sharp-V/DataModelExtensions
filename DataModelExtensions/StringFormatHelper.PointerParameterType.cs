@@ -15,9 +15,9 @@ public static partial class StringFormatHelper
     /// <param name="elementType">The type the pointer points to.</param>
     /// <param name="declaringTypeGenericParameterCount">The number of type parameters of the declaring type.</param>
     /// <param name="methodGenericParameterCount">The number of type parameters of the method.</param>
+    /// <precondition cref="ArgumentException" condition="Proof.Succeeds(StringFormatHelper.IsValidElementType(elementType, declaringTypeGenericParameterCount, methodGenericParameterCount))"><paramref name="elementType"/> is not a valid parameter type, or the nesting depth of the result exceeds <see cref="MaxNestingDepth"/>.</precondition>
     /// <exception cref="ArgumentNullException"><paramref name="elementType"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="declaringTypeGenericParameterCount"/> or <paramref name="methodGenericParameterCount"/> is negative.</exception>
-    /// <exception cref="ArgumentException"><paramref name="elementType"/> is not a valid parameter type, or the nesting depth of the result exceeds <see cref="MaxNestingDepth"/>.</exception>
     public static string ToPointerParameterType(string elementType, int declaringTypeGenericParameterCount, int methodGenericParameterCount)
     {
         ArgumentNullException.ThrowIfNull(elementType);
@@ -47,13 +47,23 @@ public static partial class StringFormatHelper
         ArgumentOutOfRangeException.ThrowIfNegative(declaringTypeGenericParameterCount);
         ArgumentOutOfRangeException.ThrowIfNegative(methodGenericParameterCount);
 
-        if (!parameterType.EndsWith(PointerSuffix) || !IsValidParameterType(parameterType, declaringTypeGenericParameterCount, methodGenericParameterCount, MaxNestingDepth))
+        return TryParsePointerParameterType(parameterType, declaringTypeGenericParameterCount, methodGenericParameterCount, MaxNestingDepth, out elementType);
+    }
+
+    private static bool TryParsePointerParameterType(string parameterType,
+                                                     int declaringTypeGenericParameterCount,
+                                                     int methodGenericParameterCount,
+                                                     int maxNestingDepth,
+                                                     out string elementType)
+    {
+        if (parameterType.EndsWith(PointerSuffix) &&
+            IsValidElementType(parameterType[..^1], declaringTypeGenericParameterCount, methodGenericParameterCount, maxNestingDepth))
         {
-            elementType = string.Empty;
-            return false;
+            elementType = parameterType[..^1];
+            return true;
         }
 
-        elementType = parameterType[..^1];
-        return true;
+        elementType = string.Empty;
+        return false;
     }
 }

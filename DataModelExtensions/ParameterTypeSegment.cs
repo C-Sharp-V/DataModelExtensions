@@ -3,7 +3,6 @@ namespace CSharpV.Models;
 using System;
 using System.Collections.Immutable;
 using System.Diagnostics;
-using System.Linq;
 
 /// <summary>
 /// Represents the part of a parameter type that names one type, with its type arguments: the type itself, or one of the types that contain it.
