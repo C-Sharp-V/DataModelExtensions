@@ -299,7 +299,7 @@ public static partial class StringFormatHelper
                                                   int methodGenericParameterCount,
                                                   [CallerArgumentExpression(nameof(elementType))] string? parameterName = null)
     {
-        if (!IsValidElementType(elementType, declaringTypeGenericParameterCount, methodGenericParameterCount))
+        if (!IsValidElementType(elementType, declaringTypeGenericParameterCount, methodGenericParameterCount, MaxNestingDepth))
             throw new ArgumentException($"'{elementType}' is not a valid parameter type, or is nested too deeply.", parameterName);
     }
 

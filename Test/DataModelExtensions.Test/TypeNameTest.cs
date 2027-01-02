@@ -199,6 +199,11 @@ internal class TypeNameTest
                     Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("typeName"));
     }
 
+    // The parser of .NET ignores null characters at the end of a number.
+    [Test]
+    public void TestTryParseNullCharacterAfterCount()
+        => Assert.That(StringFormatHelper.TryParseTypeName("List`1\0", out _), Is.False);
+
     [Test]
     public void TestTryParseDigitOutsideZeroToNine()
     {
