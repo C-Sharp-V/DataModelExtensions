@@ -16,9 +16,9 @@ public static partial class StringFormatHelper
     /// <param name="isByReference"><see langword="true"/> if the parameter is passed by reference; otherwise, <see langword="false"/>.</param>
     /// <param name="declaringTypeGenericParameterCount">The number of type parameters of the declaring type.</param>
     /// <param name="methodGenericParameterCount">The number of type parameters of the method.</param>
+    /// <precondition cref="ArgumentException" condition="!parameterType.EndsWith(&quot;@&quot;, StringComparison.Ordinal) &amp;&amp; Proof.Succeeds(StringFormatHelper.TryParseParameter(parameterType, declaringTypeGenericParameterCount, methodGenericParameterCount, out _))"><paramref name="parameterType"/> is not a valid parameter type.</precondition>
     /// <exception cref="ArgumentNullException"><paramref name="parameterType"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="declaringTypeGenericParameterCount"/> or <paramref name="methodGenericParameterCount"/> is negative.</exception>
-    /// <exception cref="ArgumentException"><paramref name="parameterType"/> is not a valid parameter type.</exception>
     public static string ToParameter(string parameterType, bool isByReference, int declaringTypeGenericParameterCount, int methodGenericParameterCount)
     {
         ArgumentNullException.ThrowIfNull(parameterType);
@@ -38,9 +38,9 @@ public static partial class StringFormatHelper
     /// <param name="parts">The parameter type and an indication of whether the parameter is passed by reference.</param>
     /// <param name="declaringTypeGenericParameterCount">The number of type parameters of the declaring type.</param>
     /// <param name="methodGenericParameterCount">The number of type parameters of the method.</param>
+    /// <precondition cref="ArgumentException" condition="!parts.ParameterType.EndsWith(&quot;@&quot;, StringComparison.Ordinal) &amp;&amp; Proof.Succeeds(StringFormatHelper.TryParseParameter(parts.ParameterType, declaringTypeGenericParameterCount, methodGenericParameterCount, out _))">The parameter type in <paramref name="parts"/> is not a valid parameter type.</precondition>
     /// <exception cref="ArgumentNullException">The parameter type in <paramref name="parts"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="declaringTypeGenericParameterCount"/> or <paramref name="methodGenericParameterCount"/> is negative.</exception>
-    /// <exception cref="ArgumentException">The parameter type in <paramref name="parts"/> is not a valid parameter type.</exception>
     public static string ToParameter((string ParameterType, bool IsByReference) parts, int declaringTypeGenericParameterCount, int methodGenericParameterCount)
         => ToParameter(parts.ParameterType, parts.IsByReference, declaringTypeGenericParameterCount, methodGenericParameterCount);
 

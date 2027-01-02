@@ -22,7 +22,7 @@ public static partial class StringFormatHelper
     private static bool TryParseNumber(string text, int minimum, out int value)
     {
         bool IsCanonical = text.Length > 0 &&
-                           !text.AsSpan().ContainsAnyExceptInRange('0', '9') &&
+                           text.All(p => p is >= '0' and <= '9') &&
                            (text.Length == 1 || text[0] != '0');
 
         if (IsCanonical && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value) && value >= minimum)
@@ -37,7 +37,7 @@ public static partial class StringFormatHelper
     {
         int SeparatorIndex = GetNamespaceEnd(text, marker);
 
-        if (SeparatorIndex.IsFound && IsValidNamespaceQualifiedName(text[..SeparatorIndex]))
+        if (SeparatorIndex.IsFound && TryParseNamespaceQualifiedName(text[..SeparatorIndex], out _))
         {
             namespaceQualifiedName = text[..SeparatorIndex];
             name = text[(SeparatorIndex + 1)..];
@@ -113,7 +113,13 @@ public static partial class StringFormatHelper
     }
 
     private static bool IsValidParameterList(ReadOnlySpan<string> parameters, int declaringTypeGenericParameterCount, int methodGenericParameterCount)
-        => AreValidLastParameters(parameters.Length, parameters, declaringTypeGenericParameterCount, methodGenericParameterCount);
+    {
+        foreach (string Parameter in parameters)
+            if (!TryParseParameter(Parameter, declaringTypeGenericParameterCount, methodGenericParameterCount, out _))
+                return false;
+
+        return true;
+    }
 
     private static bool ContainsNull(ReadOnlySpan<string> items)
     {
@@ -138,7 +144,7 @@ public static partial class StringFormatHelper
 
     private static void ThrowIfInvalidNamespace(string namespaceQualifiedName, [CallerArgumentExpression(nameof(namespaceQualifiedName))] string? parameterName = null)
     {
-        if (!IsValidNamespaceQualifiedName(namespaceQualifiedName))
+        if (!TryParseNamespaceQualifiedName(namespaceQualifiedName, out _))
             throw new ArgumentException($"'{namespaceQualifiedName}' is not a valid namespace qualified name.", parameterName);
     }
 

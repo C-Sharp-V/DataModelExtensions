@@ -239,6 +239,11 @@ internal class ParameterTypeTest
         Assert.That(Result, Is.EqualTo(DeclaringTypeParameter));
     }
 
+    [TestCase(1, Sample.NegativeCount, ExpectedResult = DeclaringTypeParameter)]
+    [TestCase(Sample.NegativeCount, 1, ExpectedResult = MethodTypeParameter)]
+    public string TestToFromTupleTypeParameterIgnoresNegativeCount(int declaringTypeGenericParameterCount, int methodGenericParameterCount)
+        => StringFormatHelper.ToParameterType((0, declaringTypeGenericParameterCount, methodGenericParameterCount, string.Empty, []));
+
     [Test]
     public void TestToFromTupleNoCount()
         => Assert.That(() => StringFormatHelper.ToParameterType((0, 0, 0, string.Empty, [])),
@@ -830,150 +835,44 @@ internal class ParameterTypeTest
         Assert.That(Result, Is.EqualTo(parameterType));
     }
 
-    [Test]
-    public void TestAreValidParameterTypeSegments()
-    {
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(StringFormatHelper.AreValidParameterTypeSegments([new ParameterTypeSegment("String", [])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Is.True);
-        Assert.That(StringFormatHelper.AreValidParameterTypeSegments([new ParameterTypeSegment("Dictionary", [DeclaringTypeParameter, MethodTypeParameter])], declaringTypeGenericParameterCount: 1, methodGenericParameterCount: 1), Is.True);
-        Assert.That(StringFormatHelper.AreValidParameterTypeSegments([new ParameterTypeSegment("List", ["System.Int32[]"])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Is.True);
-        Assert.That(StringFormatHelper.AreValidParameterTypeSegments([new ParameterTypeSegment("Dictionary", [DeclaringTypeParameter, "System.String"]), new ParameterTypeSegment("KeyCollection", [])], declaringTypeGenericParameterCount: 1, methodGenericParameterCount: 0), Is.True);
-        Assert.That(StringFormatHelper.AreValidParameterTypeSegments([new ParameterTypeSegment("String", default)], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Is.True);
-    }
+    [TestCase("System.String", 0, 0)]
+    [TestCase("`0", 1, 0)]
+    [TestCase("``1", 0, 2)]
+    [TestCase("System.Int32[]", 0, 0)]
+    [TestCase("System.Int32*", 0, 0)]
+    [TestCase("System.Collections.Generic.Dictionary{`0,``0}", 1, 1)]
+    [TestCase("System.Collections.Generic.Dictionary{`0,System.Int32[]}.KeyCollection", 1, 0)]
+    public void TestIsValidElementType(string elementType, int declaringTypeGenericParameterCount, int methodGenericParameterCount)
+        => Assert.That(StringFormatHelper.IsValidElementType(elementType, declaringTypeGenericParameterCount, methodGenericParameterCount), Is.True);
 
-    [TestCase("1x")]
-    [TestCase("a.b")]
-    [TestCase("@class")]
-    [TestCase("List`1")]
-    [TestCase("List{System.Int32}")]
-    [TestCase("#ctor")]
-    public void TestAreValidParameterTypeSegmentsInvalidIdentifier(string identifier)
-    {
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(StringFormatHelper.AreValidParameterTypeSegments([new ParameterTypeSegment(identifier, [])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Is.False);
-        Assert.That(StringFormatHelper.AreValidParameterTypeSegments([new ParameterTypeSegment("Outer", ["System.Int32"]), new ParameterTypeSegment(identifier, [])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Is.False);
-    }
-
+    [TestCase("", 0, 0)]
     [TestCase("not valid", 1, 1)]
     [TestCase("String", 1, 1)]
+    [TestCase("System.1x", 1, 1)]
     [TestCase("System.String{}", 1, 1)]
     [TestCase("`0", 0, 1)]
+    [TestCase("`x", 1, 1)]
+    [TestCase("``0", 1, 0)]
     [TestCase("``1", 1, 1)]
     [TestCase("System.Collections.Generic.List{``0}", 1, 0)]
+    [TestCase("System.Collections.Generic.Dictionary{System.Int32,`0}", 0, 1)]
+    [TestCase("Ns.Outer{System.Int32}.1x", 0, 0)]
     [TestCase("System.Int32@", 0, 0)]
     [TestCase("System.Int32[0:]", 0, 0)]
-    public void TestAreValidParameterTypeSegmentsInvalidTypeArgument(string typeArgument, int declaringTypeGenericParameterCount, int methodGenericParameterCount)
-    {
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(StringFormatHelper.AreValidParameterTypeSegments([new ParameterTypeSegment("Dictionary", ["System.String", typeArgument])], declaringTypeGenericParameterCount, methodGenericParameterCount), Is.False);
-        Assert.That(StringFormatHelper.AreValidParameterTypeSegments([new ParameterTypeSegment("Outer", ["System.Int32"]), new ParameterTypeSegment("Inner", [typeArgument])], declaringTypeGenericParameterCount, methodGenericParameterCount), Is.False);
-    }
+    public void TestIsValidElementTypeInvalid(string elementType, int declaringTypeGenericParameterCount, int methodGenericParameterCount)
+        => Assert.That(StringFormatHelper.IsValidElementType(elementType, declaringTypeGenericParameterCount, methodGenericParameterCount), Is.False);
 
     [Test]
-    public void TestAreValidParameterTypeSegmentsEmptyIdentifier()
-        => Assert.That(StringFormatHelper.AreValidParameterTypeSegments([new ParameterTypeSegment(string.Empty, [])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Is.False);
-
-    [Test]
-    public void TestAreValidParameterTypeSegmentsNull()
+    public void TestIsValidElementTypeInvalidArguments()
     {
-        ParameterTypeSegment NullSegment = Sample.CreateNull<ParameterTypeSegment>();
-        string NullString = Sample.CreateNull<string>();
+        string NullElementType = Sample.CreateNull<string>();
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(StringFormatHelper.AreValidParameterTypeSegments([NullSegment], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Is.False);
-        Assert.That(StringFormatHelper.AreValidParameterTypeSegments([new ParameterTypeSegment(NullString, [])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Is.False);
-        Assert.That(StringFormatHelper.AreValidParameterTypeSegments([new ParameterTypeSegment("Dictionary", ["System.String", NullString])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Is.False);
-    }
-
-    [Test]
-    public void TestAreValidParameterTypeSegmentsNonGenericFirstSegment()
-        => Assert.That(StringFormatHelper.AreValidParameterTypeSegments([new ParameterTypeSegment("Outer", []), new ParameterTypeSegment("Inner", ["System.Int32"])], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Is.False);
-
-    [Test]
-    public void TestAreValidParameterTypeSegmentsEmpty()
-    {
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(StringFormatHelper.AreValidParameterTypeSegments([], declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Is.False);
-        Assert.That(StringFormatHelper.AreValidParameterTypeSegments(default, declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Is.False);
-        Assert.That(StringFormatHelper.AreValidParameterTypeSegments(default(ImmutableArray<ParameterTypeSegment>).AsSpan(), declaringTypeGenericParameterCount: 0, methodGenericParameterCount: 0), Is.False);
-    }
-
-    [Test]
-    public void TestAreValidParameterTypeSegmentsNegativeCounts()
-    {
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => StringFormatHelper.AreValidParameterTypeSegments([new ParameterTypeSegment("String", [])], Sample.NegativeCount, methodGenericParameterCount: 0),
+        Assert.That(() => StringFormatHelper.IsValidElementType(NullElementType, Sample.NegativeCount, methodGenericParameterCount: 0),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("elementType"));
+        Assert.That(() => StringFormatHelper.IsValidElementType("System.String", Sample.NegativeCount, methodGenericParameterCount: 0),
                     Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentOutOfRangeException.ParamName)).EqualTo("declaringTypeGenericParameterCount"));
-        Assert.That(() => StringFormatHelper.AreValidParameterTypeSegments([new ParameterTypeSegment("String", [])], declaringTypeGenericParameterCount: 0, Sample.NegativeCount),
-                    Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentOutOfRangeException.ParamName)).EqualTo("methodGenericParameterCount"));
-    }
-
-    [TestCase(0, 1, 0, ExpectedResult = true)]
-    [TestCase(0, 0, 1, ExpectedResult = true)]
-    [TestCase(1, 1, 0, ExpectedResult = true)]
-    [TestCase(0, 1, -1, ExpectedResult = true)]
-    [TestCase(0, -1, 1, ExpectedResult = true)]
-    [TestCase(0, 0, 0, ExpectedResult = false)]
-    [TestCase(0, 1, 1, ExpectedResult = false)]
-    [TestCase(0, -1, -1, ExpectedResult = false)]
-    public bool TestIsValidParameterTypePartsTypeParameter(int typeParameterIndex, int declaringTypeGenericParameterCount, int methodGenericParameterCount)
-        => StringFormatHelper.IsValidParameterTypeParts((typeParameterIndex, declaringTypeGenericParameterCount, methodGenericParameterCount, Sample.Invalid, [new ParameterTypeSegment(Sample.Invalid, [Sample.Invalid])]));
-
-    [Test]
-    public void TestIsValidParameterTypePartsTypeParameterNullNamespace()
-    {
-        string NullNamespace = Sample.CreateNull<string>();
-
-        Assert.That(StringFormatHelper.IsValidParameterTypeParts((0, 1, 0, NullNamespace, default)), Is.True);
-    }
-
-    [Test]
-    public void TestIsValidParameterTypePartsNamedType()
-    {
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(StringFormatHelper.IsValidParameterTypeParts((-1, 0, 0, "System", [new ParameterTypeSegment("String", [])])), Is.True);
-        Assert.That(StringFormatHelper.IsValidParameterTypeParts((-1, 1, 1, GenericNamespace, [new ParameterTypeSegment("Dictionary", [DeclaringTypeParameter, MethodTypeParameter])])), Is.True);
-        Assert.That(StringFormatHelper.IsValidParameterTypeParts((int.MinValue, 0, 0, "System", [new ParameterTypeSegment("String", [])])), Is.True);
-    }
-
-    [TestCase("not valid")]
-    [TestCase("System.")]
-    [TestCase(".System")]
-    [TestCase("System.List`1")]
-    [TestCase("")]
-    public void TestIsValidParameterTypePartsInvalidNamespace(string namespaceQualifiedName)
-    {
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(StringFormatHelper.IsValidParameterTypeParts((-1, 0, 0, namespaceQualifiedName, [new ParameterTypeSegment("String", [])])), Is.False);
-        Assert.That(StringFormatHelper.IsValidParameterTypeParts((-1, Sample.NegativeCount, 0, namespaceQualifiedName, [new ParameterTypeSegment("String", [])])), Is.False);
-    }
-
-    [Test]
-    public void TestIsValidParameterTypePartsInvalidSegments()
-    {
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(StringFormatHelper.IsValidParameterTypeParts((-1, 0, 1, GenericNamespace, [new ParameterTypeSegment("Dictionary", [DeclaringTypeParameter, MethodTypeParameter])])), Is.False);
-        Assert.That(StringFormatHelper.IsValidParameterTypeParts((-1, 0, 0, "Ns", [new ParameterTypeSegment("Outer", []), new ParameterTypeSegment("Inner", ["System.Int32"])])), Is.False);
-        Assert.That(StringFormatHelper.IsValidParameterTypeParts((-1, 0, 0, Sample.Namespace, [])), Is.False);
-        Assert.That(StringFormatHelper.IsValidParameterTypeParts((-1, 0, 0, Sample.Namespace, default)), Is.False);
-    }
-
-    [Test]
-    public void TestIsValidParameterTypePartsNullNamespace()
-    {
-        string NullNamespace = Sample.CreateNull<string>();
-
-        Assert.That(() => StringFormatHelper.IsValidParameterTypeParts((-1, 0, 0, NullNamespace, [new ParameterTypeSegment("String", [])])),
-                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("namespaceQualifiedName"));
-    }
-
-    [Test]
-    public void TestIsValidParameterTypePartsNegativeCounts()
-    {
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => StringFormatHelper.IsValidParameterTypeParts((-1, Sample.NegativeCount, 0, Sample.Namespace, [new ParameterTypeSegment("String", [])])),
-                    Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentOutOfRangeException.ParamName)).EqualTo("declaringTypeGenericParameterCount"));
-        Assert.That(() => StringFormatHelper.IsValidParameterTypeParts((-1, 0, Sample.NegativeCount, Sample.Namespace, [new ParameterTypeSegment("String", [])])),
+        Assert.That(() => StringFormatHelper.IsValidElementType("System.String", declaringTypeGenericParameterCount: 0, Sample.NegativeCount),
                     Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentOutOfRangeException.ParamName)).EqualTo("methodGenericParameterCount"));
     }
 }

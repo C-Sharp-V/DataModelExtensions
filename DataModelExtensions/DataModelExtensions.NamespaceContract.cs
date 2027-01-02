@@ -1,7 +1,5 @@
 namespace CSharpV.Models;
 
-using System.Linq;
-
 /// <content>
 /// Contains the extension for <see cref="NamespaceContract"/>.
 /// </content>
